@@ -130,10 +130,10 @@ metadata:
 spec:
   tls:
     - hosts:
-        - sync.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "sync" "context" $) }}
       secretName: sync-certificates
   rules:
-    - host: sync.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "sync" "context" $) }}
       http:
         paths:
           {{- if .Values.exposure.publicMetrics }}
@@ -153,6 +153,6 @@ spec:
                 port:
                   number: {{ .Values.containerPort | default 3000 }}
 {{- else if eq .Values.exposure.type "gateway" }}
-{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.sync.name) "host" (printf "sync.%s" .Values.basedns) "service" (printf "%s-svc" .Values.sync.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.sync.httpRoute "context" $) }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.sync.name) "host" (include "mzinga.hostname" (dict "key" "sync" "context" $)) "service" (printf "%s-svc" .Values.sync.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.sync.httpRoute "context" $) }}
 {{- end }}
 {{- end -}}

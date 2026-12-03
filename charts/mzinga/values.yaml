@@ -9,6 +9,8 @@ tenant:
   firstName: "sample"
   lastName: "tenant"
   password: "84b60b91-628b-42e1-adf2-00c12482f27e"
+  # -- `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and
+  # the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings.
   tier: "basic"
   site:
     title: "Demo frontend"
@@ -36,6 +38,16 @@ nodePool:
         operator: "Equal"
         value: "spot"
         effect: "NoSchedule"
+# -- Settings for `tenant.tier: custom`. Like the other tiers, it uses its own volume,
+# `persistence.volumes.custom` (claim `<tenant>-pvc-custom`).
+customTier:
+  # -- (int) Replicas of api, backoffice, ws and the sample frontend (required for the custom tier).
+  minReplicas: null
+  # -- (int) api, backoffice and ws autoscale up to this many replicas when it is higher than
+  # `minReplicas`; when they are equal the replica count is fixed (required for the custom tier).
+  maxReplicas: null
+  # -- Database backup frequency: `daily`, `weekly` or `monthly`.
+  backupFrequency: daily
 secret: cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae
 sendgridApiKey: ""
 publicServerURL: https://admin-demo.mzinga.io
@@ -108,6 +120,8 @@ common:
   name: mzinga-common
 backoffice:
   name: mzinga-bo
+  # -- Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   image:
     repository: mzinga/payload/gh/backoffice
@@ -163,6 +177,8 @@ backoffice:
     timeouts: {}
 api:
   name: mzinga-api
+  # -- Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   # -- Image specification for MZinga api.
   image:
@@ -241,6 +257,8 @@ ws:
   # -- Enable WebSocket deployment
   enabled: false
   name: mzinga-ws
+  # -- Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   image:
     repository: mzinga/payload/ws-service
@@ -294,6 +312,8 @@ sampleFrontend:
   # -- Enable sample frontend for MZinga
   enabled: false
   name: mzinga-sample-fe
+  # -- Public hostname. Empty: `sample-fe-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   image:
     repository: mzinga/payload/sample-frontend
@@ -327,6 +347,8 @@ sampleFrontend:
 sync:
   enabled: false
   name: mzinga-to-zitadel
+  # -- Public hostname. Empty: `sync.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   env: prod
   image:
@@ -417,7 +439,7 @@ exposure:
 autoscaling:
   # -- Target average CPU utilization, in percent of the CPU request.
   targetCPUUtilizationPercentage: 50
-  # -- Target average memory utilization, in percent of the memory request. Empty: not used.
+  # -- (int) Target average memory utilization, in percent of the memory request. Empty: not used.
   targetMemoryUtilizationPercentage: null
   # -- HPA `behavior` (scale up and down policies).
   behavior: {}

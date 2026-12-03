@@ -35,6 +35,10 @@ spec:
             name: uploads-pro
           - mountPath: "/app/{{ .Values.tenant.name }}/uploads-ultra"
             name: uploads-ultra
+          {{- if or (eq .Values.tenant.tier "custom") (hasKey .Values.persistence.volumes "custom") }}
+          - mountPath: "/app/{{ .Values.tenant.name }}/uploads-custom"
+            name: uploads-custom
+          {{- end }}
       volumes:
         - name: config-volume
           configMap:
@@ -49,6 +53,11 @@ spec:
         - name: uploads-ultra
           persistentVolumeClaim:
             claimName: {{ .Values.tenant.name }}-pvc-ultra
+        {{- if or (eq .Values.tenant.tier "custom") (hasKey .Values.persistence.volumes "custom") }}
+        - name: uploads-custom
+          persistentVolumeClaim:
+            claimName: {{ .Values.tenant.name }}-pvc-custom
+        {{- end }}
       restartPolicy: Never
       {{-  with concat .Values.pvc_sync_hook.tolerations .Values.tolerations }}
       tolerations:

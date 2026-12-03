@@ -183,6 +183,10 @@
                             }
                         }
                     }
+                },
+                "hostname": {
+                    "description": "Public hostname; empty uses the default pattern. Can use templates.",
+                    "type": "string"
                 }
             }
         },
@@ -372,6 +376,10 @@
                             }
                         }
                     }
+                },
+                "hostname": {
+                    "description": "Public hostname; empty uses the default pattern. Can use templates.",
+                    "type": "string"
                 }
             }
         },
@@ -690,6 +698,10 @@
                             }
                         }
                     }
+                },
+                "hostname": {
+                    "description": "Public hostname; empty uses the default pattern. Can use templates.",
+                    "type": "string"
                 }
             }
         },
@@ -1001,6 +1013,10 @@
                             }
                         }
                     }
+                },
+                "hostname": {
+                    "description": "Public hostname; empty uses the default pattern. Can use templates.",
+                    "type": "string"
                 }
             }
         },
@@ -1101,7 +1117,14 @@
                     }
                 },
                 "tier": {
-                    "type": "string"
+                    "description": "basic, pro, ultra or custom.",
+                    "type": "string",
+                    "enum": [
+                        "basic",
+                        "pro",
+                        "ultra",
+                        "custom"
+                    ]
                 }
             }
         },
@@ -1289,6 +1312,10 @@
                             }
                         }
                     }
+                },
+                "hostname": {
+                    "description": "Public hostname; empty uses the default pattern. Can use templates.",
+                    "type": "string"
                 }
             }
         },
@@ -1473,6 +1500,35 @@
                     "enum": [
                         "ScheduleAnyway",
                         "DoNotSchedule"
+                    ]
+                }
+            }
+        },
+        "customTier": {
+            "description": "Settings for tenant.tier: custom.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "minReplicas": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1
+                },
+                "maxReplicas": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1
+                },
+                "backupFrequency": {
+                    "type": "string",
+                    "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly"
                     ]
                 }
             }

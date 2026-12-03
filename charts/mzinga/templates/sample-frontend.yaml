@@ -35,9 +35,9 @@ spec:
             - containerPort: {{ .Values.containerPort | default 3000 }}
           env:
             - name: REACT_APP_API_BASE_URL
-              value: https://api-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+              value: https://{{ include "mzinga.hostname" (dict "key" "api" "context" $) }}
             - name: REACT_APP_WS_BASE_URL
-              value: "wss://ws-{{ .Values.tenant.name }}.{{ .Values.basedns }}"
+              value: "wss://{{ include "mzinga.hostname" (dict "key" "ws" "context" $) }}"
             {{- include "mzinga.dd_unified_tagging.env_variables" . | nindent 12 }}
             - name: REACT_APP_TITLE_SUFFIX
               value: {{ .Values.tenant.site.titleSuffix }}
@@ -126,10 +126,10 @@ spec:
   ingressClassName: {{ .Values.sampleFrontend.ingress.class }}
   tls:
     - hosts:
-        - sample-fe-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "sampleFrontend" "context" $) }}
       secretName: sample-fe-certificates
   rules:
-    - host: sample-fe-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "sampleFrontend" "context" $) }}
       http:
         paths:
           - path: /
@@ -140,6 +140,6 @@ spec:
                 port:
                   number: 3000
 {{- else if eq .Values.exposure.type "gateway" }}
-{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.sampleFrontend.name) "host" (printf "sample-fe-%s.%s" .Values.tenant.name .Values.basedns) "service" (printf "%s-svc" .Values.sampleFrontend.name) "port" 3000 "metrics" false "route" .Values.sampleFrontend.httpRoute "context" $) }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.sampleFrontend.name) "host" (include "mzinga.hostname" (dict "key" "sampleFrontend" "context" $)) "service" (printf "%s-svc" .Values.sampleFrontend.name) "port" 3000 "metrics" false "route" .Values.sampleFrontend.httpRoute "context" $) }}
 {{- end }}
 {{- end -}}

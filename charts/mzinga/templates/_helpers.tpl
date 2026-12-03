@@ -38,6 +38,7 @@ Tier defaults (unchanged from the former tiers/*.yaml HPAs):
 - basic: <key>.replicas, no HPA
 - pro: 3 replicas, HPA 3-5
 - ultra: <key>.replicas (5 when empty), HPA up to 7
+- custom: customTier.minReplicas, HPA up to customTier.maxReplicas when it is higher
 <key>.autoscaling.enabled/minReplicas/maxReplicas override them.
 Input: dict "key" <values key> "context" $
 */}}
@@ -58,6 +59,11 @@ Input: dict "key" <values key> "context" $
     {{- $replicas = int ($values.replicas | default 5) -}}
     {{- $max = max 7 $replicas -}}
     {{- $enabled = $w.autoscale -}}
+  {{- else if eq $tier "custom" -}}
+    {{- $custom := $ctx.Values.customTier | default dict -}}
+    {{- $replicas = int ($custom.minReplicas | default 0) -}}
+    {{- $max = int ($custom.maxReplicas | default 0) -}}
+    {{- $enabled = and $w.autoscale (gt $max $replicas) -}}
   {{- end -}}
 {{- end -}}
 {{- $as := $values.autoscaling | default dict -}}
@@ -155,6 +161,57 @@ annotations: {{- toYaml . | nindent 2 }}
 {{- end }}
 
 {{/*
+Checks tenant.tier and the custom tier settings.
+*/}}
+{{- define "mzinga.tier.validate" -}}
+{{- $tier := .Values.tenant.tier | default "basic" -}}
+{{- if not (has $tier (list "basic" "pro" "ultra" "custom")) -}}
+  {{- fail (printf "tenant.tier must be basic, pro, ultra or custom, got %q" $tier) -}}
+{{- end -}}
+{{- if eq $tier "custom" -}}
+  {{- $custom := .Values.customTier | default dict -}}
+  {{- $min := int ($custom.minReplicas | default 0) -}}
+  {{- $max := int ($custom.maxReplicas | default 0) -}}
+  {{- if lt $min 1 -}}
+    {{- fail "customTier.minReplicas (at least 1) is required when tenant.tier is custom" -}}
+  {{- end -}}
+  {{- if lt $max $min -}}
+    {{- fail (printf "customTier.maxReplicas (%d) must be at least customTier.minReplicas (%d)" $max $min) -}}
+  {{- end -}}
+  {{- if not (hasKey (.Values.persistence.volumes | default dict) "custom") -}}
+    {{- fail "persistence.volumes.custom is required when tenant.tier is custom: it defines the tenant volume <tenant>-pvc-custom" -}}
+  {{- end -}}
+  {{- if not (has ($custom.backupFrequency | default "daily") (list "daily" "weekly" "monthly")) -}}
+    {{- fail (printf "customTier.backupFrequency must be daily, weekly or monthly, got %q" $custom.backupFrequency) -}}
+  {{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Public hostname of a workload: <key>.hostname (templated) when set, otherwise
+api-<tenant>.<basedns>, admin-<tenant>.<basedns>, ws-<tenant>.<basedns>,
+sample-fe-<tenant>.<basedns> or sync.<basedns>.
+Input: dict "key" <values key> "context" $
+*/}}
+{{- define "mzinga.hostname" -}}
+{{- $ctx := .context -}}
+{{- $values := index $ctx.Values .key -}}
+{{- $host := "" -}}
+{{- if $values.hostname -}}
+  {{- $host = tpl $values.hostname $ctx -}}
+  {{- if not (regexMatch "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" $host) -}}
+    {{- fail (printf "%s.hostname %q is not a valid lowercase DNS name" .key $host) -}}
+  {{- end -}}
+{{- else if eq .key "sync" -}}
+  {{- $host = printf "sync.%s" $ctx.Values.basedns -}}
+{{- else -}}
+  {{- $prefix := get (dict "api" "api" "backoffice" "admin" "ws" "ws" "sampleFrontend" "sample-fe") .key -}}
+  {{- $host = printf "%s-%s.%s" $prefix $ctx.Values.tenant.name $ctx.Values.basedns -}}
+{{- end -}}
+{{- $host -}}
+{{- end }}
+
+{{/*
 Checks exposure settings.
 */}}
 {{- define "mzinga.exposure.validate" -}}
@@ -223,6 +280,10 @@ spec:
     {{- end -}}
     {{- if eq .Values.tenant.tier "ultra" -}}
     {{- $schedule = printf "0 %s * * *" $scheduled_hour -}}
+    {{- end -}}
+    {{- if eq .Values.tenant.tier "custom" -}}
+    {{- $frequency := .Values.customTier.backupFrequency | default "daily" -}}
+    {{- $schedule = get (dict "daily" (printf "0 %s * * *" $scheduled_hour) "weekly" (printf "0 %s * * 0" $scheduled_hour) "monthly" (printf "0 %s 1 * *" $scheduled_hour)) $frequency -}}
     {{- end -}}
     {{ $schedule }}
 {{- end }}

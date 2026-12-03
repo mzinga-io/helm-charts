@@ -1,0 +1,10 @@
+tenant:
+  tier: custom
+customTier:
+  minReplicas: 2
+  maxReplicas: 6
+persistence:
+  volumes:
+    custom:
+      capacity: 50Gi
+      reclaimPolicy: Retain

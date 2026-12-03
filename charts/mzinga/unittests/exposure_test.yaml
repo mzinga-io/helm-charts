@@ -6,6 +6,7 @@ templates:
   - templates/api-configMap.yaml
   - templates/common-configMap.yaml
   - templates/ws-configMap.yaml
+  - templates/sample-frontend.yaml
 release:
   name: mzinga
   namespace: mzinga
@@ -159,3 +160,78 @@ tests:
       - equal:
           path: spec.ingressClassName
           value: nginx
+
+  - it: should use a custom api hostname for the Ingress, TLS and cookie domain
+    templates:
+      - templates/api.yaml
+    set:
+      api.hostname: "api.{{ .Values.tenant.name }}.example.com"
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: api.demo.example.com
+        documentSelector:
+          path: kind
+          value: Ingress
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: api.demo.example.com
+        documentSelector:
+          path: kind
+          value: Ingress
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
+            value: api.demo.example.com
+        documentSelector:
+          path: kind
+          value: Deployment
+
+  - it: should use a custom hostname for the HTTPRoute
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: HTTPRoute
+    set:
+      api.hostname: mzinga-api.example.com
+      exposure.type: gateway
+      exposure.gateway.parentRefs:
+        - name: example-gateway
+    asserts:
+      - equal:
+          path: spec.hostnames
+          value:
+            - mzinga-api.example.com
+
+  - it: should point the sample frontend at the custom api and ws hostnames
+    templates:
+      - templates/sample-frontend.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      sampleFrontend.enabled: true
+      api.hostname: api.example.com
+      ws.hostname: ws.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REACT_APP_API_BASE_URL
+            value: https://api.example.com
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REACT_APP_WS_BASE_URL
+            value: wss://ws.example.com
+
+  - it: should reject an invalid hostname
+    templates:
+      - templates/api.yaml
+    set:
+      api.hostname: Bad_Host
+    asserts:
+      - failedTemplate:
+          errorPattern: "api.hostname \"Bad_Host\" is not a valid lowercase DNS name"

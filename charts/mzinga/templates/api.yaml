@@ -52,7 +52,7 @@ spec:
             - name: PAYLOAD_PUBLIC_SERVER_URL
               value: {{ .Values.api.publicURL }}
             - name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
-              value: api-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+              value: {{ include "mzinga.hostname" (dict "key" "api" "context" $) }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.api.otel_console_exporter | quote }}
             - name: OTEL_LOG_LEVEL
@@ -132,10 +132,10 @@ spec:
   ingressClassName: {{ .Values.api.ingress.class }}
   tls:
     - hosts:
-        - api-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "api" "context" $) }}
       secretName: api-certificates
   rules:
-    - host: api-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "api" "context" $) }}
       http:
         paths:
           {{- if .Values.exposure.publicMetrics }}
@@ -155,5 +155,5 @@ spec:
                 port:
                   number: {{ .Values.containerPort | default 3000 }}
 {{- else if eq .Values.exposure.type "gateway" }}
-{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.api.name) "host" (printf "api-%s.%s" .Values.tenant.name .Values.basedns) "service" (printf "%s-svc" .Values.api.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.api.httpRoute "context" $) }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.api.name) "host" (include "mzinga.hostname" (dict "key" "api" "context" $)) "service" (printf "%s-svc" .Values.api.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.api.httpRoute "context" $) }}
 {{- end }}

@@ -112,10 +112,10 @@ spec:
   {{- end }}
   tls:
     - hosts:
-        - ws-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "ws" "context" $) }}
       secretName: ws-certificates
   rules:
-    - host: ws-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "ws" "context" $) }}
       http:
         paths:
           {{- if .Values.exposure.publicMetrics }}
@@ -135,6 +135,6 @@ spec:
                 port:
                   number: 3100
 {{- else if eq .Values.exposure.type "gateway" }}
-{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.ws.name) "host" (printf "ws-%s.%s" .Values.tenant.name .Values.basedns) "service" (printf "%s-svc" .Values.ws.name) "port" 3100 "metrics" .Values.exposure.publicMetrics "route" .Values.ws.httpRoute "context" $) }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.ws.name) "host" (include "mzinga.hostname" (dict "key" "ws" "context" $)) "service" (printf "%s-svc" .Values.ws.name) "port" 3100 "metrics" .Values.exposure.publicMetrics "route" .Values.ws.httpRoute "context" $) }}
 {{- end }}
 {{- end -}}

@@ -52,7 +52,7 @@ spec:
             - name: PAYLOAD_PUBLIC_SERVER_URL
               value: {{ .Values.backoffice.publicURL | default .Values.publicServerURL }}
             - name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
-              value: admin-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+              value: {{ include "mzinga.hostname" (dict "key" "backoffice" "context" $) }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.backoffice.otel_console_exporter | quote }}
             - name: OTEL_LOG_LEVEL
@@ -132,10 +132,10 @@ spec:
   ingressClassName: {{ .Values.backoffice.ingress.class }}
   tls:
     - hosts:
-        - admin-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "backoffice" "context" $) }}
       secretName: backoffice-certificates
   rules:
-    - host: admin-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "backoffice" "context" $) }}
       http:
         paths:
           {{- if .Values.exposure.publicMetrics }}
@@ -155,5 +155,5 @@ spec:
                 port:
                   number: {{ .Values.containerPort | default 3000 }}
 {{- else if eq .Values.exposure.type "gateway" }}
-{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.backoffice.name) "host" (printf "admin-%s.%s" .Values.tenant.name .Values.basedns) "service" (printf "%s-svc" .Values.backoffice.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.backoffice.httpRoute "context" $) }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.backoffice.name) "host" (include "mzinga.hostname" (dict "key" "backoffice" "context" $)) "service" (printf "%s-svc" .Values.backoffice.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.backoffice.httpRoute "context" $) }}
 {{- end }}

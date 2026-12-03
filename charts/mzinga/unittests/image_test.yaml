@@ -1,0 +1,84 @@
+suite: test image tags
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/ws.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
+  - templates/ws-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+chart:
+  appVersion: 9.8.7
+tests:
+  - it: should default api and backoffice image tags to the chart appVersion
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: ^newesissrl\.azurecr\.io/mzinga/payload/gh/(api|backoffice):9\.8\.7$
+      - equal:
+          path: metadata.labels["tags.datadoghq.com/version"]
+          value: "9.8.7"
+      - equal:
+          path: spec.template.metadata.labels["tags.datadoghq.com/version"]
+          value: "9.8.7"
+
+  - it: should use an explicit api image tag over the chart appVersion
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      api.image.tag: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: newesissrl.azurecr.io/mzinga/payload/gh/api:1.2.3
+      - equal:
+          path: spec.template.metadata.labels["tags.datadoghq.com/version"]
+          value: "1.2.3"
+
+  - it: should use an explicit backoffice image tag over the chart appVersion
+    template: templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      backoffice.image.tag: 1.2.4
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: newesissrl.azurecr.io/mzinga/payload/gh/backoffice:1.2.4
+      - equal:
+          path: metadata.labels["tags.datadoghq.com/version"]
+          value: "1.2.4"
+
+  - it: should keep ws on latest (not the chart appVersion) and label it as ws
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      ws.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: newesissrl.azurecr.io/mzinga/payload/ws-service:latest
+      - equal:
+          path: metadata.labels["tags.datadoghq.com/service"]
+          value: mzinga-ws
+      - equal:
+          path: metadata.labels["tags.datadoghq.com/version"]
+          value: latest
+      - equal:
+          path: spec.template.metadata.labels["tags.datadoghq.com/version"]
+          value: latest

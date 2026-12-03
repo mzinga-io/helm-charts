@@ -8,7 +8,7 @@ metadata:
     app: mzinga-frontend
     role: ws
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-    {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.api "context" $) | nindent 4 }}
+    {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.ws "context" $) | nindent 4 }}
 spec:
   {{- include "mzinga.replicas" (dict "key" "ws" "context" $) | nindent 2 }}
   revisionHistoryLimit: 3

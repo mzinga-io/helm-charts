@@ -326,14 +326,26 @@ tolerations: {{- include "common.tplvalues.render" (dict "value" .tolerations "c
 {{- end }}
 
 
+{{/*
+Effective image tag: .image.tag when set, otherwise .defaultTag (the chart appVersion for
+api and backoffice), otherwise `latest`.
+Input: dict "image" <image values> "defaultTag" <optional default>
+*/}}
+{{- define "mzinga.imageTag" -}}
+{{- .image.tag | default .defaultTag | default "latest" -}}
+{{- end }}
+
+{{/*
+Container image. Input: dict "image" <image values> "defaultTag" <optional default> "context" $
+*/}}
 {{- define "mzinga.image" }}
-image: {{ .image.registry }}/{{ .image.repository }}:{{ default "latest" .image.tag }}
+image: {{ .image.registry }}/{{ .image.repository }}:{{ include "mzinga.imageTag" . }}
 {{- end }}
 
 {{- define "mzinga.dd_unified_tagging.labels" }}
 tags.datadoghq.com/env: "{{ .context.Values.env }}"
 tags.datadoghq.com/service: "{{ .item.name }}"
-tags.datadoghq.com/version: "{{ .item.image.tag }}"
+tags.datadoghq.com/version: "{{ include "mzinga.imageTag" (dict "image" .item.image "defaultTag" .defaultTag) }}"
 {{- end }}
 
 {{- define "mzinga.dd_unified_tagging.env_variables" }}

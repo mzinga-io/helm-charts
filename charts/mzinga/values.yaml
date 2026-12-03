@@ -125,8 +125,8 @@ backoffice:
   replicas: 1
   image:
     repository: mzinga/payload/gh/backoffice
-    # renovate: image=mzinga-io/mzinga-apps
-    tag: "0.13.0"
+    # -- Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships).
+    tag: ""
     registry: newesissrl.azurecr.io
   publicURL: ""
   tolerations: []
@@ -183,8 +183,8 @@ api:
   # -- Image specification for MZinga api.
   image:
     repository: mzinga/payload/gh/api
-    # renovate: image=mzinga-io/mzinga-apps
-    tag: "0.13.0"
+    # -- Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships).
+    tag: ""
     registry: newesissrl.azurecr.io
   publicURL: ""
   api_key: ""

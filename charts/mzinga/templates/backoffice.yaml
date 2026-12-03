@@ -7,7 +7,7 @@ metadata:
     app: mzinga
     role: backoffice
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-    {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.backoffice "context" $) | nindent 4 }}
+    {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.backoffice "defaultTag" $.Chart.AppVersion "context" $) | nindent 4 }}
 spec:
   {{- include "mzinga.replicas" (dict "key" "backoffice" "context" $) | nindent 2 }}
   revisionHistoryLimit: 3
@@ -21,7 +21,7 @@ spec:
         app: mzinga
         role: backoffice
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-        {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.backoffice "context" $) | nindent 8 }}
+        {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.backoffice "defaultTag" $.Chart.AppVersion "context" $) | nindent 8 }}
         {{- range $key, $value := .Values.storage.podLabels }}
         {{ $key }}: {{ $value | toString | quote }}
         {{- end }}
@@ -35,7 +35,7 @@ spec:
       {{- include "mzinga.topologySpread" (dict "key" "backoffice" "context" $) | nindent 6 }}
       containers:
         - name: backoffice
-          {{- include "mzinga.image" (dict "image" .Values.backoffice.image "context" $) | nindent 10 }}
+          {{- include "mzinga.image" (dict "image" .Values.backoffice.image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
           ports:
             - containerPort: {{ .Values.containerPort | default 3000 }}
           envFrom:

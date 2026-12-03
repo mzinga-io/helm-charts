@@ -23,6 +23,17 @@
       "groupName": "devDependencies",
       "automerge": true,
       "autoApprove": true
+    },
+    {
+      "description": "api/backoffice image tags default to the chart appVersion (bumped by the custom manager below); never write a tag into values.yaml",
+      "matchManagers": [
+        "helm-values"
+      ],
+      "matchPackageNames": [
+        "newesissrl.azurecr.io/mzinga/payload/gh/api",
+        "newesissrl.azurecr.io/mzinga/payload/gh/backoffice"
+      ],
+      "enabled": false
     }
   ],
   "separateMultipleMajor": true,
@@ -33,13 +44,12 @@
       "datasourceTemplate": "github-tags",
       "packageNameTemplate": "mzinga-io/mzinga-apps",
       "managerFilePatterns": [
-        "^charts/mzinga/Chart\\.yaml$",
-        "^charts/mzinga/values\\.yaml$"
+        "/^charts/mzinga/Chart\\.yaml$/"
       ],
       "matchStrings": [
-        "#\\s*renovate: image=(?<depName>.*?)\\s+appVersion:\\s*[\"']?(?<currentValue>[\\w+\\.\\-]*)",
-        "#\\s*renovate: image=(?<depName>.*?)\\s+tag:\\s*[\"']?(?<currentValue>[\\w+\\.\\-]*)"
-      ]
+        "#\\s*renovate: image=(?<depName>.*?)\\s+appVersion:\\s*[\"']?(?<currentValue>[\\w+\\.\\-]*)"
+      ],
+      "description": "Bump charts/mzinga appVersion (default api/backoffice image tag) to the latest mzinga-apps release tag"
     }
   ]
 }

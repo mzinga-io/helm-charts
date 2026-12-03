@@ -1,0 +1,183 @@
+suite: test replicas, autoscaling and disruption budgets
+templates:
+  - templates/api.yaml
+  - templates/hpa.yaml
+  - templates/pdb.yaml
+  - templates/api-configMap.yaml
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should run one api replica without HPA or PDB on the basic tier
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+
+  - it: should not create HPAs or PDBs on the basic tier
+    templates:
+      - templates/hpa.yaml
+      - templates/pdb.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should leave replicas to the HPA on the pro tier
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      tenant.tier: pro
+    asserts:
+      - notExists:
+          path: spec.replicas
+
+  - it: should keep the pro tier HPA limits
+    templates:
+      - templates/hpa.yaml
+    set:
+      tenant.tier: pro
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: HorizontalPodAutoscaler
+      - equal:
+          path: spec.minReplicas
+          value: 3
+      - equal:
+          path: spec.maxReplicas
+          value: 5
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 50
+
+  - it: should add the ws HPA only when ws is enabled
+    templates:
+      - templates/hpa.yaml
+    set:
+      tenant.tier: pro
+      ws.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 3
+
+  - it: should create a PDB for each workload with at least 2 replicas
+    templates:
+      - templates/pdb.yaml
+    set:
+      tenant.tier: pro
+    capabilities:
+      majorVersion: 1
+      minorVersion: 31
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: PodDisruptionBudget
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - equal:
+          path: spec.unhealthyPodEvictionPolicy
+          value: AlwaysAllow
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app: mzinga
+            role: api
+        documentIndex: 0
+
+  - it: should leave out unhealthyPodEvictionPolicy before Kubernetes 1.27
+    templates:
+      - templates/pdb.yaml
+    set:
+      tenant.tier: pro
+    capabilities:
+      majorVersion: 1
+      minorVersion: 26
+    asserts:
+      - notExists:
+          path: spec.unhealthyPodEvictionPolicy
+
+  - it: should not create a PDB when the HPA can go down to 1 replica
+    templates:
+      - templates/pdb.yaml
+    set:
+      tenant.tier: ultra
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should not create PDBs when disabled
+    templates:
+      - templates/pdb.yaml
+    set:
+      tenant.tier: pro
+      podDisruptionBudget.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should apply autoscaling overrides on the basic tier
+    templates:
+      - templates/hpa.yaml
+    set:
+      api.autoscaling.enabled: true
+      api.autoscaling.minReplicas: 2
+      api.autoscaling.maxReplicas: 4
+      autoscaling.targetMemoryUtilizationPercentage: 80
+      autoscaling.behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 600
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: mzinga-api-hpa
+      - equal:
+          path: spec.minReplicas
+          value: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 4
+      - equal:
+          path: spec.metrics[1].resource.name
+          value: memory
+      - equal:
+          path: spec.behavior.scaleDown.stabilizationWindowSeconds
+          value: 600
+
+  - it: should set replicas again when the HPA is disabled on the pro tier
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      tenant.tier: pro
+      api.autoscaling.enabled: false
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: should reject minReplicas above maxReplicas
+    templates:
+      - templates/pdb.yaml
+    set:
+      api.autoscaling.enabled: true
+      api.autoscaling.minReplicas: 5
+      api.autoscaling.maxReplicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "minReplicas \\(5\\) is greater than maxReplicas \\(2\\)"

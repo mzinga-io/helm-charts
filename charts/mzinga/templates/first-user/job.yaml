@@ -6,7 +6,6 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     helm.sh/hook: post-install
     {{- if not .Values.first_user_hook.debug }}
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded

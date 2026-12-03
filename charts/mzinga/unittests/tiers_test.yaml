@@ -1,0 +1,180 @@
+suite: test the custom tier
+templates:
+  - templates/api.yaml
+  - templates/api-configMap.yaml
+  - templates/common-configMap.yaml
+  - templates/hpa.yaml
+  - templates/pdb.yaml
+  - templates/validate.yaml
+  - templates/database/backup.yaml
+  - templates/volumes/pvc.yaml
+  - templates/pvc-sync/job.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should autoscale between the custom min and max replicas
+    templates:
+      - templates/hpa.yaml
+    values:
+      - ./values/custom-tier.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.minReplicas
+          value: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 6
+
+  - it: should add PDBs on the custom tier from 2 replicas
+    templates:
+      - templates/pdb.yaml
+    values:
+      - ./values/custom-tier.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: should run a fixed replica count when min and max are equal
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    values:
+      - ./values/custom-tier.yaml
+    set:
+      customTier.maxReplicas: 2
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+
+  - it: should not create HPAs when min and max are equal
+    templates:
+      - templates/hpa.yaml
+    values:
+      - ./values/custom-tier.yaml
+    set:
+      customTier.maxReplicas: 2
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should let a workload override the custom range
+    templates:
+      - templates/hpa.yaml
+    values:
+      - ./values/custom-tier.yaml
+    set:
+      api.autoscaling.maxReplicas: 10
+    asserts:
+      - equal:
+          path: spec.maxReplicas
+          value: 10
+        documentIndex: 0
+
+  - it: should use the custom tier volume
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    values:
+      - ./values/custom-tier.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0].persistentVolumeClaim.claimName
+          value: demo-pvc-custom
+
+  - it: should back up daily by default on the custom tier
+    templates:
+      - templates/database/backup.yaml
+    values:
+      - ./values/custom-tier.yaml
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 2 * * *"
+
+  - it: should use the custom backup frequency
+    templates:
+      - templates/database/backup.yaml
+    values:
+      - ./values/custom-tier.yaml
+    set:
+      customTier.backupFrequency: monthly
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 2 1 * *"
+
+  - it: should keep the pro backup schedule
+    templates:
+      - templates/database/backup.yaml
+    set:
+      tenant.tier: pro
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: "0 2 * * 0"
+
+  - it: should mount the custom volume in the pvc-sync hook
+    templates:
+      - templates/pvc-sync/job.yaml
+    values:
+      - ./values/custom-tier.yaml
+    set:
+      pvc_sync_hook.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: uploads-custom
+            persistentVolumeClaim:
+              claimName: demo-pvc-custom
+
+  - it: should not mount a custom volume in the pvc-sync hook for other tiers
+    templates:
+      - templates/pvc-sync/job.yaml
+    set:
+      pvc_sync_hook.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 4
+
+  - it: should require min and max replicas for the custom tier
+    templates:
+      - templates/validate.yaml
+    set:
+      tenant.tier: custom
+      persistence.volumes.custom.capacity: 10Gi
+    asserts:
+      - failedTemplate:
+          errorPattern: "customTier.minReplicas \\(at least 1\\) is required"
+
+  - it: should reject maxReplicas below minReplicas
+    templates:
+      - templates/validate.yaml
+    values:
+      - ./values/custom-tier.yaml
+    set:
+      customTier.minReplicas: 4
+      customTier.maxReplicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "customTier.maxReplicas \\(2\\) must be at least customTier.minReplicas \\(4\\)"
+
+  - it: should require the custom tier volume
+    templates:
+      - templates/validate.yaml
+    set:
+      tenant.tier: custom
+      customTier.minReplicas: 2
+      customTier.maxReplicas: 4
+    asserts:
+      - failedTemplate:
+          errorPattern: "persistence.volumes.custom is required"

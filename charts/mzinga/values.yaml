@@ -9,6 +9,8 @@ tenant:
   firstName: "sample"
   lastName: "tenant"
   password: "84b60b91-628b-42e1-adf2-00c12482f27e"
+  # -- `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and
+  # the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings.
   tier: "basic"
   site:
     title: "Demo frontend"
@@ -36,6 +38,16 @@ nodePool:
         operator: "Equal"
         value: "spot"
         effect: "NoSchedule"
+# -- Settings for `tenant.tier: custom`. Like the other tiers, it uses its own volume,
+# `persistence.volumes.custom` (claim `<tenant>-pvc-custom`).
+customTier:
+  # -- (int) Replicas of api, backoffice, ws and the sample frontend (required for the custom tier).
+  minReplicas: null
+  # -- (int) api, backoffice and ws autoscale up to this many replicas when it is higher than
+  # `minReplicas`; when they are equal the replica count is fixed (required for the custom tier).
+  maxReplicas: null
+  # -- Database backup frequency: `daily`, `weekly` or `monthly`.
+  backupFrequency: daily
 secret: cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae
 sendgridApiKey: ""
 publicServerURL: https://admin-demo.mzinga.io
@@ -108,6 +120,8 @@ common:
   name: mzinga-common
 backoffice:
   name: mzinga-bo
+  # -- Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   image:
     repository: mzinga/payload/gh/backoffice
@@ -148,8 +162,23 @@ backoffice:
     PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"
   otel_log_level: ""
   otel_console_exporter: "1"
+  # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.
+  # Set `enabled: true` and `maxReplicas` to autoscale on the basic tier.
+  autoscaling:
+    enabled: null
+    minReplicas: null
+    maxReplicas: null
+  # -- Replaces the default `topologySpread` constraints for this workload.
+  topologySpreadConstraints: []
+  # -- HTTPRoute settings, used when `exposure.type` is `gateway`.
+  # `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`.
+  httpRoute:
+    annotations: {}
+    timeouts: {}
 api:
   name: mzinga-api
+  # -- Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   # -- Image specification for MZinga api.
   image:
@@ -189,6 +218,19 @@ api:
     PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
   otel_log_level: ""
   otel_console_exporter: "1"
+  # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.
+  # Set `enabled: true` and `maxReplicas` to autoscale on the basic tier.
+  autoscaling:
+    enabled: null
+    minReplicas: null
+    maxReplicas: null
+  # -- Replaces the default `topologySpread` constraints for this workload.
+  topologySpreadConstraints: []
+  # -- HTTPRoute settings, used when `exposure.type` is `gateway`.
+  # `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`.
+  httpRoute:
+    annotations: {}
+    timeouts: {}
 # -- Where api and backoffice store uploaded files. See "File Storage" in the mzinga-apps README.
 storage:
   # -- `local` (the tenant persistent volume), `s3`, `azure` or `gcs`.
@@ -215,6 +257,8 @@ ws:
   # -- Enable WebSocket deployment
   enabled: false
   name: mzinga-ws
+  # -- Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   image:
     repository: mzinga/payload/ws-service
@@ -251,10 +295,25 @@ ws:
   customization: {}
   otel_log_level: ""
   otel_console_exporter: "1"
+  # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.
+  # Set `enabled: true` and `maxReplicas` to autoscale on the basic tier.
+  autoscaling:
+    enabled: null
+    minReplicas: null
+    maxReplicas: null
+  # -- Replaces the default `topologySpread` constraints for this workload.
+  topologySpreadConstraints: []
+  # -- HTTPRoute settings, used when `exposure.type` is `gateway`.
+  # `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`.
+  httpRoute:
+    annotations: {}
+    timeouts: {}
 sampleFrontend:
   # -- Enable sample frontend for MZinga
   enabled: false
   name: mzinga-sample-fe
+  # -- Public hostname. Empty: `sample-fe-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   image:
     repository: mzinga/payload/sample-frontend
@@ -278,9 +337,18 @@ sampleFrontend:
     #             operator: In
     #             values:
     #               - "true"
+  # -- Replaces the default `topologySpread` constraints for this workload.
+  topologySpreadConstraints: []
+  # -- HTTPRoute settings, used when `exposure.type` is `gateway`.
+  # `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`.
+  httpRoute:
+    annotations: {}
+    timeouts: {}
 sync:
   enabled: false
   name: mzinga-to-zitadel
+  # -- Public hostname. Empty: `sync.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
+  hostname: ""
   replicas: 1
   env: prod
   image:
@@ -327,6 +395,13 @@ sync:
                 operator: In
                 values:
                   - "true"
+  # -- Replaces the default `topologySpread` constraints for this workload.
+  topologySpreadConstraints: []
+  # -- HTTPRoute settings, used when `exposure.type` is `gateway`.
+  # `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`.
+  httpRoute:
+    annotations: {}
+    timeouts: {}
 zitadel_database:
   name: zitadel-db
   backup_enabled: false
@@ -342,6 +417,49 @@ telemetry:
   tempo_service_name: tempo.monitoring
   exporter_otlp_endpoint: http://opentelemetry-collector-mzinga.monitoring:4318
 
+# -- Recreate every pod on every upgrade, even when nothing changed (the chart's former behaviour).
+# Otherwise pods restart only when their spec or their ConfigMaps change.
+rolloutOnEveryUpgrade: false
+# -- How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster.
+exposure:
+  # -- `ingress` (networking.k8s.io/v1 Ingress), `gateway` (Gateway API HTTPRoute) or `none`.
+  type: ingress
+  # -- Route `/metrics` (port 8888) through the Ingress or HTTPRoute. Set to false to keep metrics
+  # reachable only inside the cluster.
+  publicMetrics: true
+  gateway:
+    # -- Gateways the HTTPRoutes attach to, required when `type` is `gateway`. TLS is terminated on
+    # the Gateway listener, e.g. `[{name: example-gateway, namespace: gateway-system, sectionName: https}]`.
+    parentRefs: []
+    # -- Labels for every HTTPRoute.
+    labels: {}
+    # -- Annotations for every HTTPRoute.
+    annotations: {}
+# -- Defaults for the HorizontalPodAutoscalers of api, backoffice and ws.
+autoscaling:
+  # -- Target average CPU utilization, in percent of the CPU request.
+  targetCPUUtilizationPercentage: 50
+  # -- (int) Target average memory utilization, in percent of the memory request. Empty: not used.
+  targetMemoryUtilizationPercentage: null
+  # -- HPA `behavior` (scale up and down policies).
+  behavior: {}
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget for each workload that runs at least 2 replicas.
+  enabled: true
+  # -- Pods of a workload that may be unavailable during voluntary disruptions such as node drains.
+  maxUnavailable: 1
+  # -- Allows evicting pods that aren't ready, so they don't block node drains (Kubernetes 1.27+).
+  unhealthyPodEvictionPolicy: AlwaysAllow
+topologySpread:
+  # -- Spread the pods of each workload across nodes and zones.
+  enabled: true
+  # -- Topology domains to spread across. Zones only apply to clusters with zone labels.
+  topologyKeys:
+    - kubernetes.io/hostname
+    - topology.kubernetes.io/zone
+  maxSkew: 1
+  # -- `ScheduleAnyway` is a preference: pods still start on single-node or single-zone clusters.
+  whenUnsatisfiable: ScheduleAnyway
 tolerations: []
 
 # -- Storage classes to be created for MZinga deployment.

@@ -1,0 +1,237 @@
+suite: test ingress and Gateway API exposure
+templates:
+  - templates/api.yaml
+  - templates/ws.yaml
+  - templates/validate.yaml
+  - templates/api-configMap.yaml
+  - templates/common-configMap.yaml
+  - templates/ws-configMap.yaml
+  - templates/sample-frontend.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should expose api with an Ingress by default, including /metrics
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: api-demo.mzinga.io
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /metrics
+      - lengthEqual:
+          path: spec.rules[0].http.paths
+          count: 2
+
+  - it: should keep /metrics off the Ingress when publicMetrics is false
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Ingress
+    set:
+      exposure.publicMetrics: false
+    asserts:
+      - lengthEqual:
+          path: spec.rules[0].http.paths
+          count: 1
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /
+
+  - it: should render an HTTPRoute instead of an Ingress for gateway
+    templates:
+      - templates/api.yaml
+    set:
+      exposure.type: gateway
+      exposure.publicMetrics: false
+      exposure.gateway.parentRefs:
+        - name: example-gateway
+          namespace: gateway-system
+          sectionName: https
+    asserts:
+      - isAPIVersion:
+          of: gateway.networking.k8s.io/v1
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+      - equal:
+          path: metadata.name
+          value: mzinga-api-route
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+      - equal:
+          path: spec.hostnames
+          value:
+            - api-demo.mzinga.io
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+      - equal:
+          path: spec.parentRefs[0].name
+          value: example-gateway
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+      - equal:
+          path: spec.rules
+          value:
+            - matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+              backendRefs:
+                - name: mzinga-api-svc
+                  port: 3000
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+
+  - it: should not render an Ingress for gateway
+    templates:
+      - templates/api.yaml
+    set:
+      exposure.type: gateway
+      exposure.gateway.parentRefs:
+        - name: example-gateway
+    asserts:
+      - hasDocuments:
+          count: 3
+
+  - it: should pass HTTPRoute timeouts and annotations for ws
+    templates:
+      - templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: HTTPRoute
+    set:
+      ws.enabled: true
+      exposure.type: gateway
+      exposure.gateway.parentRefs:
+        - name: example-gateway
+      ws.httpRoute.timeouts.request: 7200s
+      ws.httpRoute.annotations:
+        example.com/route: ws
+    asserts:
+      - equal:
+          path: spec.rules[1].timeouts.request
+          value: 7200s
+      - equal:
+          path: metadata.annotations["example.com/route"]
+          value: ws
+      - equal:
+          path: spec.rules[1].backendRefs[0].port
+          value: 3100
+
+  - it: should render no Ingress or HTTPRoute for none
+    templates:
+      - templates/api.yaml
+    set:
+      exposure.type: none
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: should require parentRefs for gateway
+    templates:
+      - templates/validate.yaml
+    set:
+      exposure.type: gateway
+    asserts:
+      - failedTemplate:
+          errorPattern: "exposure.gateway.parentRefs is required"
+
+  - it: should set the ws ingress class when configured
+    templates:
+      - templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Ingress
+    set:
+      ws.enabled: true
+      ws.ingress.class: nginx
+    asserts:
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+
+  - it: should use a custom api hostname for the Ingress, TLS and cookie domain
+    templates:
+      - templates/api.yaml
+    set:
+      api.hostname: "api.{{ .Values.tenant.name }}.example.com"
+    asserts:
+      - equal:
+          path: spec.rules[0].host
+          value: api.demo.example.com
+        documentSelector:
+          path: kind
+          value: Ingress
+      - equal:
+          path: spec.tls[0].hosts[0]
+          value: api.demo.example.com
+        documentSelector:
+          path: kind
+          value: Ingress
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
+            value: api.demo.example.com
+        documentSelector:
+          path: kind
+          value: Deployment
+
+  - it: should use a custom hostname for the HTTPRoute
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: HTTPRoute
+    set:
+      api.hostname: mzinga-api.example.com
+      exposure.type: gateway
+      exposure.gateway.parentRefs:
+        - name: example-gateway
+    asserts:
+      - equal:
+          path: spec.hostnames
+          value:
+            - mzinga-api.example.com
+
+  - it: should point the sample frontend at the custom api and ws hostnames
+    templates:
+      - templates/sample-frontend.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      sampleFrontend.enabled: true
+      api.hostname: api.example.com
+      ws.hostname: ws.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REACT_APP_API_BASE_URL
+            value: https://api.example.com
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REACT_APP_WS_BASE_URL
+            value: wss://ws.example.com
+
+  - it: should reject an invalid hostname
+    templates:
+      - templates/api.yaml
+    set:
+      api.hostname: Bad_Host
+    asserts:
+      - failedTemplate:
+          errorPattern: "api.hostname \"Bad_Host\" is not a valid lowercase DNS name"

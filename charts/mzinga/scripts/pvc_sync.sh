@@ -6,7 +6,7 @@ currentTier=${TIER:-basic}
 tenant=${TENANT:-tenant}
 currentTierDirectory="/app/$tenant/uploads-$currentTier/"
 
-allTiers=("basic" "pro" "ultra")
+allTiers=("basic" "pro" "ultra" "custom")
 
 for tier in "${allTiers[@]}"; do
     if [ "$tier" == "$currentTier" ]; then

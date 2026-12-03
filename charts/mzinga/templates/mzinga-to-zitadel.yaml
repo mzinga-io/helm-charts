@@ -9,10 +9,8 @@ metadata:
     role: sync
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.sync "context" $) | nindent 4 }}
-  annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
 spec:
-  replicas: {{ .Values.sync.replicas }}
+  {{- include "mzinga.replicas" (dict "key" "sync" "context" $) | nindent 2 }}
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -25,11 +23,11 @@ spec:
         role: sync
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
         {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.sync "context" $) | nindent 8 }}
-      annotations:
-        releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list ) "context" $) | nindent 6 }}
     spec:
       {{- include "mzinga.affinity" (dict "affinity" .Values.sync.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.sync.tolerations  "context" $) | nindent 6 }}
+      {{- include "mzinga.topologySpread" (dict "key" "sync" "context" $) | nindent 6 }}
       containers:
         - name: sync
           {{- include "mzinga.image" (dict "image" .Values.sync.image "context" $) | nindent 10 }}
@@ -56,7 +54,7 @@ spec:
               value: {{ .Values.sync.mzinga.apiKey | default "THIS_MUST_BE_CHANGED" }}
             - name: REPOSITORY_BASE_URL
               value: {{ .Values.sync.repository.baseUrl }}
-              name: REPOSITORY_INSTANCES_URL
+            - name: REPOSITORY_INSTANCES_URL
               value: {{ .Values.sync.repository.baseUrl }}{{ .Values.sync.repository.instancesUrl }}
             - name: REPOSITORY_COMMITS_URL
               value: {{ .Values.sync.repository.baseUrl }}{{ .Values.sync.repository.commitsUrl }}
@@ -98,7 +96,6 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     prometheus.io/scrape: "true"
     prometheus.io/port: "8888"
 spec:
@@ -114,6 +111,7 @@ spec:
       protocol: TCP
       port: 8888
       targetPort: 8888
+{{- if eq .Values.exposure.type "ingress" }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -122,7 +120,6 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     cert-manager.io/cluster-issuer: letsencrypt-production
     kubernetes.io/ingress.allow-http: 'false'
     kubernetes.io/ingress.class: nginx
@@ -133,12 +130,13 @@ metadata:
 spec:
   tls:
     - hosts:
-        - sync.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "sync" "context" $) }}
       secretName: sync-certificates
   rules:
-    - host: sync.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "sync" "context" $) }}
       http:
         paths:
+          {{- if .Values.exposure.publicMetrics }}
           - path: /metrics
             pathType: ImplementationSpecific
             backend:
@@ -146,6 +144,7 @@ spec:
                 name: {{ .Values.sync.name }}-svc
                 port:
                   number: 8888
+          {{- end }}
           - path: /
             pathType: ImplementationSpecific
             backend:
@@ -153,4 +152,7 @@ spec:
                 name: {{ .Values.sync.name }}-svc
                 port:
                   number: {{ .Values.containerPort | default 3000 }}
+{{- else if eq .Values.exposure.type "gateway" }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.sync.name) "host" (include "mzinga.hostname" (dict "key" "sync" "context" $)) "service" (printf "%s-svc" .Values.sync.name) "port" (.Values.containerPort | default 3000) "metrics" .Values.exposure.publicMetrics "route" .Values.sync.httpRoute "context" $) }}
+{{- end }}
 {{- end -}}

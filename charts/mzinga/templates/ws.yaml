@@ -9,10 +9,8 @@ metadata:
     role: ws
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.api "context" $) | nindent 4 }}
-  annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
 spec:
-  replicas: {{ include "mzinga.deployment.replicas" (dict "tier" .Values.tenant.tier "replicas" .Values.ws.replicas) }}
+  {{- include "mzinga.replicas" (dict "key" "ws" "context" $) | nindent 2 }}
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -25,11 +23,11 @@ spec:
         role: ws
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
         {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.ws "context" $) | nindent 8 }}
-      annotations:
-        releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list "ws-configMap.yaml") "context" $) | nindent 6 }}
     spec:
       {{- include "mzinga.affinity" (dict "affinity" .Values.ws.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.ws.tolerations  "context" $) | nindent 6 }}
+      {{- include "mzinga.topologySpread" (dict "key" "ws" "context" $) | nindent 6 }}
       containers:
         - name: ws
           {{- include "mzinga.image" (dict "image" .Values.ws.image "context" $) | nindent 10 }}
@@ -81,7 +79,6 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     prometheus.io/scrape: "true"
     prometheus.io/port: "8888"
 spec:
@@ -97,6 +94,7 @@ spec:
       protocol: TCP
       port: 8888
       targetPort: 8888
+{{- if eq .Values.exposure.type "ingress" }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -105,19 +103,22 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     {{- with .Values.ws.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
+  {{- with .Values.ws.ingress.class }}
+  ingressClassName: {{ . }}
+  {{- end }}
   tls:
     - hosts:
-        - ws-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+        - {{ include "mzinga.hostname" (dict "key" "ws" "context" $) }}
       secretName: ws-certificates
   rules:
-    - host: ws-{{ .Values.tenant.name }}.{{ .Values.basedns }}
+    - host: {{ include "mzinga.hostname" (dict "key" "ws" "context" $) }}
       http:
         paths:
+          {{- if .Values.exposure.publicMetrics }}
           - path: /metrics
             pathType: ImplementationSpecific
             backend:
@@ -125,6 +126,7 @@ spec:
                 name: {{ .Values.ws.name }}-svc
                 port:
                   number: 8888
+          {{- end }}
           - path: /
             pathType: ImplementationSpecific
             backend:
@@ -132,4 +134,7 @@ spec:
                 name: {{ .Values.ws.name }}-svc
                 port:
                   number: 3100
+{{- else if eq .Values.exposure.type "gateway" }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.ws.name) "host" (include "mzinga.hostname" (dict "key" "ws" "context" $)) "service" (printf "%s-svc" .Values.ws.name) "port" 3100 "metrics" .Values.exposure.publicMetrics "route" .Values.ws.httpRoute "context" $) }}
+{{- end }}
 {{- end -}}

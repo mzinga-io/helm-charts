@@ -14,4 +14,51 @@
 
 {{ template "chart.requirementsSection" . }}
 
+## File storage
+
+By default, api and backoffice keep uploaded files on the tenant persistent volume (`storage.provider: local`). To use S3, Azure Blob Storage or Google Cloud Storage, set `storage.provider`, put non-secret settings in `storage.config`, and put credentials in a Secret named by `storage.secretRef`, or use workload identity. The settings are described in the "File Storage" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#file-storage).
+
+The chart refuses credential-like keys (`*SECRET*`, `*ACCOUNT_KEY*`, `*CONNECTION_STRING*`, `*CREDENTIALS*`, ...) and `PAYLOAD_PUBLIC_*` keys in `storage.config`.
+
+Amazon S3 with IRSA:
+
+```yaml
+storage:
+  provider: s3
+  config:
+    S3_BUCKET: example-bucket
+    S3_REGION: eu-west-1
+  serviceAccount:
+    create: true
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::[ACCOUNT_ID]:role/[ROLE_NAME]
+```
+
+Azure Blob Storage with workload identity:
+
+```yaml
+storage:
+  provider: azure
+  config:
+    AZURE_STORAGE_ACCOUNT_NAME: [STORAGE_ACCOUNT]
+    AZURE_STORAGE_CONTAINER_NAME: uploads
+    AZURE_STORAGE_USE_DEFAULT_CREDENTIAL: "true"
+  serviceAccount:
+    create: true
+    annotations:
+      azure.workload.identity/client-id: [CLIENT_ID]
+  podLabels:
+    azure.workload.identity/use: "true"
+```
+
+Google Cloud Storage with a service account key in a Secret (key `GCS_CREDENTIALS`):
+
+```yaml
+storage:
+  provider: gcs
+  config:
+    GCS_BUCKET: example-bucket
+  secretRef: example-gcs-credentials
+```
+
 {{ template "chart.valuesSection" . }}

@@ -24,9 +24,15 @@ spec:
         role: backoffice
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
         {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.backoffice "context" $) | nindent 8 }}
+        {{- range $key, $value := .Values.storage.podLabels }}
+        {{ $key }}: {{ $value | toString | quote }}
+        {{- end }}
       annotations:
         releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     spec:
+      {{- with (include "mzinga.storage.serviceAccountName" .) }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       {{- include "mzinga.affinity" (dict "affinity" .Values.backoffice.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.backoffice.tolerations "context" $) | nindent 6 }}
       containers:
@@ -41,6 +47,7 @@ spec:
                 name: {{ .Values.common.name }}
             - configMapRef:
                 name: {{ .Values.backoffice.name }}-customization
+            {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
           env:
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
@@ -55,6 +62,7 @@ spec:
             - name: SERVICE_NAME
               value: {{ .Values.backoffice.name }}
             {{- include "mzinga.dd_unified_tagging.env_variables" . | nindent 12 }}
+            {{- include "mzinga.storage.env" . | nindent 12 }}
           {{- if .Values.backoffice.resources }}
           resources: {{- toYaml .Values.backoffice.resources | nindent 12 }}
           {{- end }}

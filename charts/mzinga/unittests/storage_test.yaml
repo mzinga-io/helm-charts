@@ -1,0 +1,131 @@
+suite: test file storage settings
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/storage.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should default to local storage without extra service account or secret
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STORAGE_PROVIDER
+            value: local
+      - notExists:
+          path: spec.template.spec.serviceAccountName
+      - lengthEqual:
+          path: spec.template.spec.containers[0].envFrom
+          count: 3
+
+  - it: should not create a service account by default
+    templates:
+      - templates/storage.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should pass S3 settings, the credentials secret and the service account
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    set:
+      storage.provider: s3
+      storage.config.S3_BUCKET: example-bucket
+      storage.config.S3_REGION: eu-west-1
+      storage.config.STORAGE_SIGNED_URL_EXPIRES_SECONDS: 300
+      storage.secretRef: example-storage-creds
+      storage.serviceAccount.create: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STORAGE_PROVIDER
+            value: s3
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: S3_BUCKET
+            value: example-bucket
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: STORAGE_SIGNED_URL_EXPIRES_SECONDS
+            value: "300"
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: example-storage-creds
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: mzinga-storage
+
+  - it: should create the service account with string annotations
+    templates:
+      - templates/storage.yaml
+    set:
+      storage.serviceAccount.create: true
+      storage.serviceAccount.name: example-sa
+      storage.serviceAccount.annotations:
+        iam.gke.io/gcp-service-account: example@example-project.iam.gserviceaccount.com
+    asserts:
+      - isKind:
+          of: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: example-sa
+      - equal:
+          path: metadata.annotations["iam.gke.io/gcp-service-account"]
+          value: example@example-project.iam.gserviceaccount.com
+
+  - it: should use an existing service account and add pod labels as strings
+    templates:
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    set:
+      storage.provider: azure
+      storage.serviceAccount.name: existing-sa
+      storage.podLabels:
+        azure.workload.identity/use: true
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: existing-sa
+      - equal:
+          path: spec.template.metadata.labels["azure.workload.identity/use"]
+          value: "true"
+
+  - it: should reject credentials in storage.config
+    templates:
+      - templates/storage.yaml
+    values:
+      - ./values/storage-credential-in-config.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "storage.config.S3_SECRET_ACCESS_KEY looks like a credential"
+
+  - it: should reject PAYLOAD_PUBLIC_ keys in storage.config
+    templates:
+      - templates/storage.yaml
+    set:
+      storage.config.PAYLOAD_PUBLIC_EXAMPLE: "1"
+    asserts:
+      - failedTemplate:
+          errorPattern: "storage.config.PAYLOAD_PUBLIC_EXAMPLE is not allowed"

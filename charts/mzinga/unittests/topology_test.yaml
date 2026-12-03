@@ -1,0 +1,115 @@
+suite: test pod topology spread and rollout annotations
+templates:
+  - templates/api.yaml
+  - templates/api-configMap.yaml
+  - templates/common-configMap.yaml
+  - templates/mzinga-to-zitadel.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should spread api pods across nodes and zones
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    capabilities:
+      majorVersion: 1
+      minorVersion: 31
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.topologySpreadConstraints
+          count: 2
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0]
+          value:
+            maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app: mzinga
+                role: api
+            matchLabelKeys:
+              - pod-template-hash
+            nodeTaintsPolicy: Honor
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[1].topologyKey
+          value: topology.kubernetes.io/zone
+
+  - it: should leave out matchLabelKeys before Kubernetes 1.27
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    capabilities:
+      majorVersion: 1
+      minorVersion: 26
+    asserts:
+      - notExists:
+          path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
+
+  - it: should use the workload's own constraints instead of the defaults
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      api.topologySpreadConstraints:
+        - maxSkew: 2
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              role: api
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.topologySpreadConstraints
+          count: 1
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
+          value: DoNotSchedule
+
+  - it: should not add constraints when topologySpread is disabled
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      topologySpread.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.topologySpreadConstraints
+
+  - it: should roll api pods on ConfigMap changes, not on every upgrade
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations["checksum/api-configMap"]
+      - exists:
+          path: spec.template.metadata.annotations["checksum/common-configMap"]
+      - notExists:
+          path: spec.template.metadata.annotations.releaseTime
+      - notExists:
+          path: metadata.annotations
+
+  - it: should add releaseTime to pods when rolloutOnEveryUpgrade is set
+    templates:
+      - templates/mzinga-to-zitadel.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      sync.enabled: true
+      rolloutOnEveryUpgrade: true
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations.releaseTime

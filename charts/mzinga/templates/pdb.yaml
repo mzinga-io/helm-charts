@@ -1,0 +1,32 @@
+{{- $pdb := .Values.podDisruptionBudget | default dict }}
+{{- if $pdb.enabled }}
+{{- range $w := (include "mzinga.workloads" $ | fromYamlArray) }}
+{{- if include "mzinga.workload.enabled" (dict "key" $w.key "context" $) }}
+{{- $values := index $.Values $w.key }}
+{{- $s := include "mzinga.scaling" (dict "key" $w.key "context" $) | fromYaml }}
+{{- /* A budget on a single replica would block node drains, so only add one from 2 replicas. */}}
+{{- if ge (int $s.minReplicas) 2 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $values.name }}-pdb
+  labels:
+    helm.sh/chart: "{{ $.Chart.Name }}-{{ $.Chart.Version }}"
+spec:
+  {{- if hasKey $pdb "minAvailable" }}
+  minAvailable: {{ $pdb.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ $pdb.maxUnavailable | default 1 }}
+  {{- end }}
+  {{- if and $pdb.unhealthyPodEvictionPolicy (semverCompare ">=1.27-0" $.Capabilities.KubeVersion.Version) }}
+  unhealthyPodEvictionPolicy: {{ $pdb.unhealthyPodEvictionPolicy }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app: {{ $w.app }}
+      role: {{ $w.role }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

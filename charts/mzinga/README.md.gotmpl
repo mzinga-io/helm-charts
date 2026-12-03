@@ -61,4 +61,58 @@ storage:
   secretRef: example-gcs-credentials
 ```
 
+## Availability
+
+Replicas of api, backoffice, ws and the sample frontend follow `tenant.tier`; sync uses `sync.replicas`. api, backoffice and ws get a HorizontalPodAutoscaler on the pro and ultra tiers:
+
+| Tier | Replicas | HPA (api, backoffice, ws) |
+|---|---|---|
+| basic | `<workload>.replicas` | none |
+| pro | 3 | 3 to 5 |
+| ultra | `<workload>.replicas` (5 when empty) | `replicas` to 7 |
+
+- `<workload>.autoscaling` (`enabled`, `minReplicas`, `maxReplicas`) overrides the tier, for example to autoscale on the basic tier. Targets and `behavior` default to `autoscaling.*`.
+- When an HPA manages a Deployment, the chart leaves out `spec.replicas`, so upgrades don't reset the scale.
+- Each workload that runs at least 2 replicas gets a PodDisruptionBudget (`maxUnavailable: 1`, `unhealthyPodEvictionPolicy: AlwaysAllow` on Kubernetes 1.27+). Set `podDisruptionBudget.enabled: false` to turn this off.
+- Pods are spread across nodes and zones with `ScheduleAnyway` topology spread constraints (`topologySpread`), which are preferences only. `<workload>.topologySpreadConstraints` replaces them for one workload.
+- Pods restart when their spec or their ConfigMaps change. Set `rolloutOnEveryUpgrade: true` to restart them on every upgrade, as earlier chart versions did, for example when using mutable image tags such as `latest`.
+
+### Upgrading from earlier chart versions
+
+- With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.
+- All pods restart once, because of the new topology spread constraints and annotations.
+- On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.
+- Pods no longer restart on upgrades that change nothing. Images with mutable tags (an empty `tag` means `latest`) aren't pulled again unless you set `rolloutOnEveryUpgrade: true` or pin the tags.
+
+## Exposure
+
+`exposure.type` selects how api, backoffice, ws, the sample frontend and sync are exposed:
+
+- `ingress` (default): `networking.k8s.io/v1` Ingress resources, as before.
+- `gateway`: Gateway API `HTTPRoute` resources (`gateway.networking.k8s.io/v1`) attached to an existing Gateway, with the same hostnames.
+- `none`: nothing, for example when routes are managed elsewhere.
+
+```yaml
+exposure:
+  type: gateway
+  publicMetrics: false
+  gateway:
+    parentRefs:
+      - name: example-gateway
+        namespace: gateway-system
+        sectionName: https
+ws:
+  httpRoute:
+    timeouts:
+      request: 7200s
+```
+
+With `gateway`:
+
+- TLS is terminated on the Gateway listener; certificates aren't managed by this chart. The Gateway must allow routes from the release namespace (`allowedRoutes`).
+- The `ingress.annotations` settings (ingress-nginx body size and timeouts) don't apply. Set request size limits and timeouts with your Gateway implementation's policies, or with `<workload>.httpRoute.timeouts` where the implementation supports them.
+
+`exposure.publicMetrics` (default `true`) routes `/metrics` (port 8888) through the Ingress or HTTPRoute. Set it to `false` to keep metrics inside the cluster; the Services still expose port 8888 for in-cluster scraping.
+
+
 {{ template "chart.valuesSection" . }}

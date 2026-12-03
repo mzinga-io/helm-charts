@@ -4,8 +4,6 @@ metadata:
   name: {{ .Values.common.name }}
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-  annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
 data:
   CONTAINER_PORT: {{ .Values.containerPort | default 3000 | quote }}
   PAYLOAD_SECRET: {{ .Values.secret | default "none" }}

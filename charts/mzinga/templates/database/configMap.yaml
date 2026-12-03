@@ -5,8 +5,6 @@ metadata:
   name: {{ .Values.database.cron_jobs.configmap_scripts }}
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-  annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
 data:
   backup.sh: |-
 {{ .Files.Get "scripts/database/backup.sh" | indent 4 }}

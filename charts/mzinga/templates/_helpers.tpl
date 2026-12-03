@@ -1,23 +1,218 @@
-{{- define "mzinga.deployment.replicas" }}
-    {{- $replicas := 1 -}}
-    {{- if eq .tier "pro" -}}
-    {{- $replicas = 3 -}}
-    {{- end -}}
-    {{- if eq .tier "ultra" -}}
-    {{- $replicas = .replicas | default 5 -}}
-    {{- end -}}
-    {{ $replicas }}
+{{/*
+Workloads that the scaling, disruption budget and spread helpers apply to.
+key: values key, app/role: the Deployment selector labels, tiered: replicas follow tenant.tier,
+autoscale: an HPA can be created.
+*/}}
+{{- define "mzinga.workloads" -}}
+- {key: api, app: mzinga, role: api, tiered: true, autoscale: true}
+- {key: backoffice, app: mzinga, role: backoffice, tiered: true, autoscale: true}
+- {key: ws, app: mzinga-frontend, role: ws, tiered: true, autoscale: true}
+- {key: sampleFrontend, app: mzinga-frontend, role: sample-frontend, tiered: true, autoscale: false}
+- {key: sync, app: mzinga, role: sync, tiered: false, autoscale: false}
 {{- end }}
 
-{{- define "mzinga.hpas.maxReplicas" }}
-    {{- $replicas := 1 -}}
-    {{- if eq .Values.tenant.tier "pro" -}}
-    {{- $replicas = 5 -}}
-    {{- end -}}
-    {{- if eq .Values.tenant.tier "ultra" -}}
-    {{- $replicas = 7 -}}
-    {{- end -}}
-    {{ $replicas }}
+{{/*
+Returns the workload entry from mzinga.workloads for .key, as YAML.
+*/}}
+{{- define "mzinga.workload" -}}
+{{- $key := .key -}}
+{{- range (include "mzinga.workloads" . | fromYamlArray) }}
+{{- if eq .key $key }}{{ toYaml . }}{{ end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Whether a workload is rendered at all ("true" or "").
+Input: dict "key" <values key> "context" $
+*/}}
+{{- define "mzinga.workload.enabled" -}}
+{{- $values := index .context.Values .key -}}
+{{- if or (has .key (list "api" "backoffice")) $values.enabled }}true{{ end }}
+{{- end }}
+
+{{/*
+Replica and autoscaling settings for a workload, as YAML:
+replicas, autoscaling, minReplicas, maxReplicas, targetCPU, targetMemory, behavior.
+
+Tier defaults (unchanged from the former tiers/*.yaml HPAs):
+- basic: <key>.replicas, no HPA
+- pro: 3 replicas, HPA 3-5
+- ultra: <key>.replicas (5 when empty), HPA up to 7
+<key>.autoscaling.enabled/minReplicas/maxReplicas override them.
+Input: dict "key" <values key> "context" $
+*/}}
+{{- define "mzinga.scaling" -}}
+{{- $ctx := .context -}}
+{{- $w := include "mzinga.workload" (dict "key" .key) | fromYaml -}}
+{{- $values := index $ctx.Values .key -}}
+{{- $tier := $ctx.Values.tenant.tier | default "basic" -}}
+{{- $replicas := int ($values.replicas | default 1) -}}
+{{- $max := $replicas -}}
+{{- $enabled := false -}}
+{{- if $w.tiered -}}
+  {{- if eq $tier "pro" -}}
+    {{- $replicas = 3 -}}
+    {{- $max = 5 -}}
+    {{- $enabled = $w.autoscale -}}
+  {{- else if eq $tier "ultra" -}}
+    {{- $replicas = int ($values.replicas | default 5) -}}
+    {{- $max = max 7 $replicas -}}
+    {{- $enabled = $w.autoscale -}}
+  {{- end -}}
+{{- end -}}
+{{- $as := $values.autoscaling | default dict -}}
+{{- $global := $ctx.Values.autoscaling | default dict -}}
+{{- if and $w.autoscale (not (kindIs "invalid" $as.enabled)) -}}
+  {{- $enabled = $as.enabled -}}
+{{- end -}}
+{{- $min := $replicas -}}
+{{- with $as.minReplicas }}{{ $min = int . }}{{ end -}}
+{{- with $as.maxReplicas }}{{ $max = int . }}{{ end -}}
+{{- $cpu := ternary $as.targetCPUUtilizationPercentage $global.targetCPUUtilizationPercentage (hasKey $as "targetCPUUtilizationPercentage") -}}
+{{- $memory := ternary $as.targetMemoryUtilizationPercentage $global.targetMemoryUtilizationPercentage (hasKey $as "targetMemoryUtilizationPercentage") -}}
+{{- $behavior := ternary $as.behavior $global.behavior (hasKey $as "behavior") -}}
+{{- if $enabled -}}
+  {{- if lt $min 1 -}}
+    {{- fail (printf "%s.autoscaling.minReplicas must be at least 1" .key) -}}
+  {{- end -}}
+  {{- if gt $min $max -}}
+    {{- fail (printf "%s.autoscaling: minReplicas (%d) is greater than maxReplicas (%d)" .key $min $max) -}}
+  {{- end -}}
+  {{- if not (or $cpu $memory) -}}
+    {{- fail (printf "%s.autoscaling: set targetCPUUtilizationPercentage or targetMemoryUtilizationPercentage" .key) -}}
+  {{- end -}}
+{{- end }}
+replicas: {{ $replicas }}
+autoscaling: {{ $enabled }}
+minReplicas: {{ ternary $min $replicas $enabled }}
+maxReplicas: {{ $max }}
+targetCPU: {{ $cpu | default 0 }}
+targetMemory: {{ $memory | default 0 }}
+behavior: {{- toYaml ($behavior | default dict) | nindent 2 }}
+{{- end }}
+
+{{/*
+spec.replicas for a Deployment. Left out when an HPA manages the replica count,
+so that upgrades don't reset what the HPA scaled to.
+Input: dict "key" <values key> "context" $
+*/}}
+{{- define "mzinga.replicas" -}}
+{{- $s := include "mzinga.scaling" . | fromYaml -}}
+{{- if not $s.autoscaling }}
+replicas: {{ $s.replicas }}
+{{- end }}
+{{- end }}
+
+{{/*
+Pod topology spread constraints: <key>.topologySpreadConstraints when set, otherwise
+the defaults from .Values.topologySpread (spread across nodes and zones).
+Input: dict "key" <values key> "context" $
+*/}}
+{{- define "mzinga.topologySpread" -}}
+{{- $ctx := .context -}}
+{{- $w := include "mzinga.workload" (dict "key" .key) | fromYaml -}}
+{{- $values := index $ctx.Values .key -}}
+{{- $spread := $ctx.Values.topologySpread | default dict -}}
+{{- if $values.topologySpreadConstraints }}
+topologySpreadConstraints: {{- toYaml $values.topologySpreadConstraints | nindent 2 }}
+{{- else if $spread.enabled }}
+topologySpreadConstraints:
+  {{- range $spread.topologyKeys }}
+  - maxSkew: {{ $spread.maxSkew | default 1 }}
+    topologyKey: {{ . }}
+    whenUnsatisfiable: {{ $spread.whenUnsatisfiable | default "ScheduleAnyway" }}
+    labelSelector:
+      matchLabels:
+        app: {{ $w.app }}
+        role: {{ $w.role }}
+    {{- if semverCompare ">=1.27-0" $ctx.Capabilities.KubeVersion.Version }}
+    matchLabelKeys:
+      - pod-template-hash
+    nodeTaintsPolicy: Honor
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+Pod template annotations: checksums of the ConfigMaps the pod loads, so a
+configuration change rolls the pods, plus a per-release timestamp when
+rolloutOnEveryUpgrade is enabled.
+Input: dict "configMaps" (list "<template file>" ...) "context" $
+*/}}
+{{- define "mzinga.podAnnotations" -}}
+{{- $ctx := .context -}}
+{{- $annotations := dict -}}
+{{- range .configMaps }}
+  {{- $_ := set $annotations (printf "checksum/%s" (trimSuffix ".yaml" .)) (include (print $ctx.Template.BasePath "/" .) $ctx | sha256sum) -}}
+{{- end }}
+{{- if $ctx.Values.rolloutOnEveryUpgrade }}
+  {{- $_ := set $annotations "releaseTime" (dateInZone "2006-01-02T15:04:05Z" (now) "UTC") -}}
+{{- end }}
+{{- with $annotations }}
+annotations: {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Checks exposure settings.
+*/}}
+{{- define "mzinga.exposure.validate" -}}
+{{- $type := .Values.exposure.type -}}
+{{- if not (has $type (list "ingress" "gateway" "none")) -}}
+  {{- fail (printf "exposure.type must be ingress, gateway or none, got %q" $type) -}}
+{{- end -}}
+{{- if and (eq $type "gateway") (not .Values.exposure.gateway.parentRefs) -}}
+  {{- fail "exposure.gateway.parentRefs is required when exposure.type is gateway" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Gateway API HTTPRoute for a workload.
+Input: dict "name" <route name> "host" <hostname> "service" <service name> "port" <port>
+            "metrics" <expose /metrics on port 8888> "route" <per-workload httpRoute values> "context" $
+*/}}
+{{- define "mzinga.httpRoute" -}}
+{{- $ctx := .context -}}
+{{- $gateway := $ctx.Values.exposure.gateway -}}
+{{- $route := .route | default dict }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .name }}
+  labels:
+    helm.sh/chart: "{{ $ctx.Chart.Name }}-{{ $ctx.Chart.Version }}"
+    {{- with $gateway.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with (merge (dict) ($route.annotations | default dict) ($gateway.annotations | default dict)) }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs: {{- toYaml $gateway.parentRefs | nindent 4 }}
+  hostnames:
+    - {{ .host | quote }}
+  rules:
+    {{- if .metrics }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /metrics
+      backendRefs:
+        - name: {{ .service }}
+          port: 8888
+    {{- end }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ .service }}
+          port: {{ .port }}
+      {{- with $route.timeouts }}
+      timeouts: {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- end }}
 
 {{- define "mzinga.backup.schedule" }}

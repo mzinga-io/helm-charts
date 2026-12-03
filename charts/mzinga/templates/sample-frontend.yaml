@@ -9,10 +9,8 @@ metadata:
     role: sample-frontend
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.sampleFrontend "context" $) | nindent 4 }}
-  annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
 spec:
-  replicas: {{ include "mzinga.deployment.replicas" (dict "tier" .Values.tenant.tier "replicas" .Values.sampleFrontend.replicas) }}
+  {{- include "mzinga.replicas" (dict "key" "sampleFrontend" "context" $) | nindent 2 }}
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -25,11 +23,11 @@ spec:
         role: sample-frontend
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
         {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.sampleFrontend "context" $) | nindent 8 }}
-      annotations:
-        releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list ) "context" $) | nindent 6 }}
     spec:
       {{- include "mzinga.affinity" (dict "affinity" .Values.sampleFrontend.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.sampleFrontend.tolerations "context" $) | nindent 6 }}
+      {{- include "mzinga.topologySpread" (dict "key" "sampleFrontend" "context" $) | nindent 6 }}
       containers:
         - name: sample-frontend
           {{- include "mzinga.image" (dict "image" .Values.sampleFrontend.image "context" $) | nindent 10 }}
@@ -103,8 +101,6 @@ metadata:
   name: {{ .Values.sampleFrontend.name }}-svc
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-  annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
 spec:
   selector:
     app: mzinga-frontend
@@ -114,6 +110,7 @@ spec:
       protocol: TCP
       port: 3000
       targetPort: 3000
+{{- if eq .Values.exposure.type "ingress" }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -122,7 +119,6 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    releaseTime: {{ dateInZone "2006-01-02T15:04:05Z" (now) "UTC" | quote }}
     {{- with .Values.sampleFrontend.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -143,4 +139,7 @@ spec:
                 name: {{ .Values.sampleFrontend.name }}-svc
                 port:
                   number: 3000
+{{- else if eq .Values.exposure.type "gateway" }}
+{{- include "mzinga.httpRoute" (dict "name" (printf "%s-route" .Values.sampleFrontend.name) "host" (printf "sample-fe-%s.%s" .Values.tenant.name .Values.basedns) "service" (printf "%s-svc" .Values.sampleFrontend.name) "port" 3000 "metrics" false "route" .Values.sampleFrontend.httpRoute "context" $) }}
+{{- end }}
 {{- end -}}

@@ -1,0 +1,42 @@
+{{- range $w := (include "mzinga.workloads" $ | fromYamlArray) }}
+{{- if and $w.autoscale (include "mzinga.workload.enabled" (dict "key" $w.key "context" $)) }}
+{{- $values := index $.Values $w.key }}
+{{- $s := include "mzinga.scaling" (dict "key" $w.key "context" $) | fromYaml }}
+{{- if $s.autoscaling }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $values.name }}-hpa
+  labels:
+    helm.sh/chart: "{{ $.Chart.Name }}-{{ $.Chart.Version }}"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $values.name }}
+  minReplicas: {{ $s.minReplicas }}
+  maxReplicas: {{ $s.maxReplicas }}
+  metrics:
+    {{- if $s.targetCPU }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $s.targetCPU }}
+    {{- end }}
+    {{- if $s.targetMemory }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ $s.targetMemory }}
+    {{- end }}
+  {{- with $s.behavior }}
+  behavior: {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

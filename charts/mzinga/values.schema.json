@@ -105,6 +105,84 @@
                 },
                 "tolerations": {
                     "type": "array"
+                },
+                "autoscaling": {
+                    "description": "HPA settings. Empty values use the tenant tier defaults.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "minReplicas": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        },
+                        "maxReplicas": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        },
+                        "targetCPUUtilizationPercentage": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "targetMemoryUtilizationPercentage": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "behavior": {
+                            "type": "object"
+                        }
+                    }
+                },
+                "topologySpreadConstraints": {
+                    "description": "Replaces the default topologySpread constraints for this workload.",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "httpRoute": {
+                    "description": "HTTPRoute settings, used when exposure.type is gateway.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "annotations": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "timeouts": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "request": {
+                                    "type": "string"
+                                },
+                                "backendRequest": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -216,6 +294,84 @@
                 },
                 "tolerations": {
                     "type": "array"
+                },
+                "autoscaling": {
+                    "description": "HPA settings. Empty values use the tenant tier defaults.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "minReplicas": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        },
+                        "maxReplicas": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        },
+                        "targetCPUUtilizationPercentage": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "targetMemoryUtilizationPercentage": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "behavior": {
+                            "type": "object"
+                        }
+                    }
+                },
+                "topologySpreadConstraints": {
+                    "description": "Replaces the default topologySpread constraints for this workload.",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "httpRoute": {
+                    "description": "HTTPRoute settings, used when exposure.type is gateway.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "annotations": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "timeouts": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "request": {
+                                    "type": "string"
+                                },
+                                "backendRequest": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -502,6 +658,38 @@
                 },
                 "tolerations": {
                     "type": "array"
+                },
+                "topologySpreadConstraints": {
+                    "description": "Replaces the default topologySpread constraints for this workload.",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "httpRoute": {
+                    "description": "HTTPRoute settings, used when exposure.type is gateway.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "annotations": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "timeouts": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "request": {
+                                    "type": "string"
+                                },
+                                "backendRequest": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -781,6 +969,38 @@
                             "type": "string"
                         }
                     }
+                },
+                "topologySpreadConstraints": {
+                    "description": "Replaces the default topologySpread constraints for this workload.",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "httpRoute": {
+                    "description": "HTTPRoute settings, used when exposure.type is gateway.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "annotations": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "timeouts": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "request": {
+                                    "type": "string"
+                                },
+                                "backendRequest": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -991,6 +1211,84 @@
                 },
                 "tolerations": {
                     "type": "array"
+                },
+                "autoscaling": {
+                    "description": "HPA settings. Empty values use the tenant tier defaults.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        },
+                        "minReplicas": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        },
+                        "maxReplicas": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        },
+                        "targetCPUUtilizationPercentage": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "targetMemoryUtilizationPercentage": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                        },
+                        "behavior": {
+                            "type": "object"
+                        }
+                    }
+                },
+                "topologySpreadConstraints": {
+                    "description": "Replaces the default topologySpread constraints for this workload.",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "httpRoute": {
+                    "description": "HTTPRoute settings, used when exposure.type is gateway.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "annotations": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "timeouts": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "request": {
+                                    "type": "string"
+                                },
+                                "backendRequest": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -1026,6 +1324,156 @@
                 },
                 "tolerations": {
                     "type": "array"
+                }
+            }
+        },
+        "rolloutOnEveryUpgrade": {
+            "description": "Recreate every pod on every upgrade, even when nothing changed.",
+            "type": "boolean"
+        },
+        "exposure": {
+            "description": "How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "ingress",
+                        "gateway",
+                        "none"
+                    ]
+                },
+                "publicMetrics": {
+                    "type": "boolean"
+                },
+                "gateway": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "parentRefs": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "namespace": {
+                                        "type": "string"
+                                    },
+                                    "sectionName": {
+                                        "type": "string"
+                                    },
+                                    "port": {
+                                        "type": "integer"
+                                    },
+                                    "group": {
+                                        "type": "string"
+                                    },
+                                    "kind": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        },
+                        "labels": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "annotations": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "autoscaling": {
+            "description": "Defaults for the HorizontalPodAutoscalers of api, backoffice and ws.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "targetCPUUtilizationPercentage": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "targetMemoryUtilizationPercentage": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 100
+                },
+                "behavior": {
+                    "type": "object"
+                }
+            }
+        },
+        "podDisruptionBudget": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "maxUnavailable": {
+                    "type": [
+                        "integer",
+                        "string"
+                    ]
+                },
+                "minAvailable": {
+                    "type": [
+                        "integer",
+                        "string"
+                    ]
+                },
+                "unhealthyPodEvictionPolicy": {
+                    "type": "string",
+                    "enum": [
+                        "AlwaysAllow",
+                        "IfHealthyBudget",
+                        ""
+                    ]
+                }
+            }
+        },
+        "topologySpread": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "topologyKeys": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "maxSkew": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "whenUnsatisfiable": {
+                    "type": "string",
+                    "enum": [
+                        "ScheduleAnyway",
+                        "DoNotSchedule"
+                    ]
                 }
             }
         }

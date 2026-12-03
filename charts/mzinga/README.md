@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.5.182](https://img.shields.io/badge/Version-0.5.182-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.1](https://img.shields.io/badge/AppVersion-0.3.1-informational?style=flat-square)
+![Version: 0.6.0](https://img.shields.io/badge/Version-0.6.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.1](https://img.shields.io/badge/AppVersion-0.3.1-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -24,6 +24,53 @@ Kubernetes: `>=1.25.0-0`
 | Repository | Name | Version |
 |------------|------|---------|
 | https://charts.bitnami.com/bitnami | common | 2.41.0 |
+
+## File storage
+
+By default, api and backoffice keep uploaded files on the tenant persistent volume (`storage.provider: local`). To use S3, Azure Blob Storage or Google Cloud Storage, set `storage.provider`, put non-secret settings in `storage.config`, and put credentials in a Secret named by `storage.secretRef`, or use workload identity. The settings are described in the "File Storage" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#file-storage).
+
+The chart refuses credential-like keys (`*SECRET*`, `*ACCOUNT_KEY*`, `*CONNECTION_STRING*`, `*CREDENTIALS*`, ...) and `PAYLOAD_PUBLIC_*` keys in `storage.config`.
+
+Amazon S3 with IRSA:
+
+```yaml
+storage:
+  provider: s3
+  config:
+    S3_BUCKET: example-bucket
+    S3_REGION: eu-west-1
+  serviceAccount:
+    create: true
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::[ACCOUNT_ID]:role/[ROLE_NAME]
+```
+
+Azure Blob Storage with workload identity:
+
+```yaml
+storage:
+  provider: azure
+  config:
+    AZURE_STORAGE_ACCOUNT_NAME: [STORAGE_ACCOUNT]
+    AZURE_STORAGE_CONTAINER_NAME: uploads
+    AZURE_STORAGE_USE_DEFAULT_CREDENTIAL: "true"
+  serviceAccount:
+    create: true
+    annotations:
+      azure.workload.identity/client-id: [CLIENT_ID]
+  podLabels:
+    azure.workload.identity/use: "true"
+```
+
+Google Cloud Storage with a service account key in a Secret (key `GCS_CREDENTIALS`):
+
+```yaml
+storage:
+  provider: gcs
+  config:
+    GCS_BUCKET: example-bucket
+  secretRef: example-gcs-credentials
+```
 
 ## Values
 
@@ -140,6 +187,14 @@ Kubernetes: `>=1.25.0-0`
 | api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
 | api.otel_log_level | string | `""` |  |
 | api.otel_console_exporter | string | `"1"` |  |
+| storage | object | `{"config":{},"podLabels":{},"provider":"local","secretRef":"","serviceAccount":{"annotations":{},"create":false,"name":""}}` | Where api and backoffice store uploaded files. See "File Storage" in the mzinga-apps README. |
+| storage.provider | string | `"local"` | `local` (the tenant persistent volume), `s3`, `azure` or `gcs`. |
+| storage.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice, e.g. S3_BUCKET, S3_REGION, AZURE_STORAGE_CONTAINER_NAME, GCS_BUCKET, STORAGE_SIGNED_URL_EXPIRES_SECONDS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
+| storage.secretRef | string | `""` | Name of an existing Secret with storage credentials, loaded with envFrom (e.g. S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, AZURE_STORAGE_CONNECTION_STRING, GCS_CREDENTIALS). Leave empty when using workload identity. |
+| storage.serviceAccount.create | bool | `false` | Create a service account for api and backoffice (for IRSA, GKE or Azure workload identity). |
+| storage.serviceAccount.name | string | `""` | Service account to create or use. Defaults to `<release>-storage` when `create` is true. |
+| storage.serviceAccount.annotations | object | `{}` | Annotations for the created service account, e.g. `eks.amazonaws.com/role-arn`, `iam.gke.io/gcp-service-account` or `azure.workload.identity/client-id`. |
+| storage.podLabels | object | `{}` | Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`. |
 | ws.enabled | bool | `false` | Enable WebSocket deployment |
 | ws.name | string | `"mzinga-ws"` |  |
 | ws.replicas | int | `1` |  |

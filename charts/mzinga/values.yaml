@@ -189,6 +189,28 @@ api:
     PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
   otel_log_level: ""
   otel_console_exporter: "1"
+# -- Where api and backoffice store uploaded files. See "File Storage" in the mzinga-apps README.
+storage:
+  # -- `local` (the tenant persistent volume), `s3`, `azure` or `gcs`.
+  provider: local
+  # -- Non-secret settings, passed as environment variables to api and backoffice,
+  # e.g. S3_BUCKET, S3_REGION, AZURE_STORAGE_CONTAINER_NAME, GCS_BUCKET, STORAGE_SIGNED_URL_EXPIRES_SECONDS.
+  # Credentials are rejected here: put them in the Secret named by `secretRef`.
+  config: {}
+  # -- Name of an existing Secret with storage credentials, loaded with envFrom
+  # (e.g. S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, AZURE_STORAGE_CONNECTION_STRING, GCS_CREDENTIALS).
+  # Leave empty when using workload identity.
+  secretRef: ""
+  serviceAccount:
+    # -- Create a service account for api and backoffice (for IRSA, GKE or Azure workload identity).
+    create: false
+    # -- Service account to create or use. Defaults to `<release>-storage` when `create` is true.
+    name: ""
+    # -- Annotations for the created service account, e.g. `eks.amazonaws.com/role-arn`,
+    # `iam.gke.io/gcp-service-account` or `azure.workload.identity/client-id`.
+    annotations: {}
+  # -- Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`.
+  podLabels: {}
 ws:
   # -- Enable WebSocket deployment
   enabled: false

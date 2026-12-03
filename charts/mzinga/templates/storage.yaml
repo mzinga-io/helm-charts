@@ -1,0 +1,17 @@
+{{- /* Validates .Values.storage on every render; see mzinga.storage.validate. */ -}}
+{{- include "mzinga.storage.validate" . -}}
+{{- if .Values.storage.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "mzinga.storage.serviceAccountName" . }}
+  labels:
+    app: mzinga
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+  {{- with .Values.storage.serviceAccount.annotations }}
+  annotations:
+    {{- range $key, $value := . }}
+    {{ $key }}: {{ $value | toString | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}

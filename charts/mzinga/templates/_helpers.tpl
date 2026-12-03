@@ -96,3 +96,45 @@ tags.datadoghq.com/version: "{{ .item.image.tag }}"
 - name: DD_LOGS_INJECTION
   value: 'true'
 {{- end }}
+
+{{/*
+File storage (see .Values.storage). Shared by the api and backoffice deployments.
+*/}}
+{{- define "mzinga.storage.validate" -}}
+{{- $providers := list "local" "s3" "azure" "gcs" -}}
+{{- if not (has .Values.storage.provider $providers) -}}
+{{- fail (printf "storage.provider must be one of %s, got %q" (join ", " $providers) .Values.storage.provider) -}}
+{{- end -}}
+{{- range $key, $_ := .Values.storage.config -}}
+{{- if regexMatch "SECRET|ACCESS_KEY_ID|ACCOUNT_KEY|CONNECTION_STRING|CREDENTIALS|PASSWORD|TOKEN" $key -}}
+{{- fail (printf "storage.config.%s looks like a credential: put it in the Secret named by storage.secretRef" $key) -}}
+{{- end -}}
+{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (eq $key "STORAGE_PROVIDER") -}}
+{{- fail (printf "storage.config.%s is not allowed: use storage.provider, and never PAYLOAD_PUBLIC_ keys" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- define "mzinga.storage.serviceAccountName" -}}
+{{- if .Values.storage.serviceAccount.create -}}
+{{- default (printf "%s-storage" .Release.Name) .Values.storage.serviceAccount.name -}}
+{{- else -}}
+{{- .Values.storage.serviceAccount.name -}}
+{{- end -}}
+{{- end }}
+
+{{- define "mzinga.storage.env" -}}
+- name: STORAGE_PROVIDER
+  value: {{ .Values.storage.provider | quote }}
+{{- range $key, $value := .Values.storage.config }}
+- name: {{ $key }}
+  value: {{ $value | toString | quote }}
+{{- end }}
+{{- end }}
+
+{{- define "mzinga.storage.envFrom" -}}
+{{- if .Values.storage.secretRef }}
+- secretRef:
+    name: {{ .Values.storage.secretRef }}
+{{- end }}
+{{- end }}

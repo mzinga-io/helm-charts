@@ -522,6 +522,60 @@
         "sendgridApiKey": {
             "type": "string"
         },
+        "storage": {
+            "description": "Where api and backoffice store uploaded files. See \"File Storage\" in the mzinga-apps README.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "provider": {
+                    "description": "`local` (the tenant persistent volume), `s3`, `azure` or `gcs`.",
+                    "type": "string",
+                    "enum": [
+                        "local",
+                        "s3",
+                        "azure",
+                        "gcs"
+                    ]
+                },
+                "config": {
+                    "description": "Non-secret settings, passed as environment variables to api and backoffice.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                        ]
+                    }
+                },
+                "secretRef": {
+                    "description": "Name of an existing Secret with storage credentials, loaded with envFrom.",
+                    "type": "string"
+                },
+                "serviceAccount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "create": {
+                            "description": "Create a service account for api and backoffice (for IRSA, GKE or Azure workload identity).",
+                            "type": "boolean"
+                        },
+                        "name": {
+                            "description": "Service account to create or use. Defaults to `<release>-storage` when `create` is true.",
+                            "type": "string"
+                        },
+                        "annotations": {
+                            "description": "Annotations for the created service account.",
+                            "type": "object"
+                        }
+                    }
+                },
+                "podLabels": {
+                    "description": "Extra labels for api and backoffice pods.",
+                    "type": "object"
+                }
+            }
+        },
         "storageClasses": {
             "description": "Storage classes to be created for MZinga deployment.",
             "type": "object",

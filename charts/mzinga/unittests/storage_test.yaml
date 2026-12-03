@@ -3,6 +3,9 @@ templates:
   - templates/api.yaml
   - templates/backoffice.yaml
   - templates/storage.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
 release:
   name: mzinga
   namespace: mzinga

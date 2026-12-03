@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.6.0](https://img.shields.io/badge/Version-0.6.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.1](https://img.shields.io/badge/AppVersion-0.3.1-informational?style=flat-square)
+![Version: 0.7.0](https://img.shields.io/badge/Version-0.7.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.3.1](https://img.shields.io/badge/AppVersion-0.3.1-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -72,6 +72,75 @@ storage:
   secretRef: example-gcs-credentials
 ```
 
+## Availability
+
+Replicas of api, backoffice, ws and the sample frontend follow `tenant.tier`; sync uses `sync.replicas`. api, backoffice and ws get a HorizontalPodAutoscaler on the pro and ultra tiers:
+
+| Tier | Replicas | HPA (api, backoffice, ws) |
+|---|---|---|
+| basic | `<workload>.replicas` | none |
+| pro | 3 | 3 to 5 |
+| ultra | `<workload>.replicas` (5 when empty) | `replicas` to 7 |
+| custom | `customTier.minReplicas` | `customTier.minReplicas` to `customTier.maxReplicas`; none when they are equal |
+
+- The tier also selects the backup frequency (basic monthly, pro weekly, ultra daily, custom `customTier.backupFrequency`, daily by default) and the tenant volume `persistence.volumes.<tier>` (claim `<tenant>-pvc-<tier>`). The custom tier requires `persistence.volumes.custom`; switching an existing tenant to it moves the tenant to that new volume, as for any tier change (see `pvc_sync_hook`).
+- `<workload>.autoscaling` (`enabled`, `minReplicas`, `maxReplicas`) overrides the tier, for example to autoscale on the basic tier. Targets and `behavior` default to `autoscaling.*`.
+- When an HPA manages a Deployment, the chart leaves out `spec.replicas`, so upgrades don't reset the scale.
+- Each workload that runs at least 2 replicas gets a PodDisruptionBudget (`maxUnavailable: 1`, `unhealthyPodEvictionPolicy: AlwaysAllow` on Kubernetes 1.27+). Set `podDisruptionBudget.enabled: false` to turn this off.
+- Pods are spread across nodes and zones with `ScheduleAnyway` topology spread constraints (`topologySpread`), which are preferences only. `<workload>.topologySpreadConstraints` replaces them for one workload.
+- Pods restart when their spec or their ConfigMaps change. Set `rolloutOnEveryUpgrade: true` to restart them on every upgrade, as earlier chart versions did, for example when using mutable image tags such as `latest`.
+
+### Upgrading from earlier chart versions
+
+- With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.
+- All pods restart once, because of the new topology spread constraints and annotations.
+- On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.
+- Pods no longer restart on upgrades that change nothing. Images with mutable tags (an empty `tag` means `latest`) aren't pulled again unless you set `rolloutOnEveryUpgrade: true` or pin the tags.
+
+## Exposure
+
+`exposure.type` selects how api, backoffice, ws, the sample frontend and sync are exposed:
+
+- `ingress` (default): `networking.k8s.io/v1` Ingress resources, as before.
+- `gateway`: Gateway API `HTTPRoute` resources (`gateway.networking.k8s.io/v1`) attached to an existing Gateway, with the same hostnames.
+- `none`: nothing, for example when routes are managed elsewhere.
+
+### Hostnames
+
+By default the hostnames are `api-<tenant>.<basedns>`, `admin-<tenant>.<basedns>`, `ws-<tenant>.<basedns>`, `sample-fe-<tenant>.<basedns>` and `sync.<basedns>`. Set `<workload>.hostname` to use another name; it can use templates. The hostname is used for the Ingress rule and TLS host, the HTTPRoute, the api and backoffice cookie domain, and the sample frontend's api and ws URLs.
+
+```yaml
+api:
+  hostname: "api.{{ .Values.tenant.name }}.example.com"
+backoffice:
+  hostname: admin.example.com
+publicServerURL: https://admin.example.com   # backoffice public URL
+```
+
+`publicServerURL` (or `backoffice.publicURL`) and `api.publicURL` aren't derived from the hostnames: set them to match.
+
+```yaml
+exposure:
+  type: gateway
+  publicMetrics: false
+  gateway:
+    parentRefs:
+      - name: example-gateway
+        namespace: gateway-system
+        sectionName: https
+ws:
+  httpRoute:
+    timeouts:
+      request: 7200s
+```
+
+With `gateway`:
+
+- TLS is terminated on the Gateway listener; certificates aren't managed by this chart. The Gateway must allow routes from the release namespace (`allowedRoutes`).
+- The `ingress.annotations` settings (ingress-nginx body size and timeouts) don't apply. Set request size limits and timeouts with your Gateway implementation's policies, or with `<workload>.httpRoute.timeouts` where the implementation supports them.
+
+`exposure.publicMetrics` (default `true`) routes `/metrics` (port 8888) through the Ingress or HTTPRoute. Set it to `false` to keep metrics inside the cluster; the Services still expose port 8888 for in-cluster scraping.
+
 ## Values
 
 | Key | Type | Default | Description |
@@ -86,7 +155,7 @@ storage:
 | tenant.firstName | string | `"sample"` |  |
 | tenant.lastName | string | `"tenant"` |  |
 | tenant.password | string | `"84b60b91-628b-42e1-adf2-00c12482f27e"` |  |
-| tenant.tier | string | `"basic"` |  |
+| tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
 | tenant.site.title | string | `"Demo frontend"` |  |
 | tenant.site.titleSuffix | string | `"Demo frontend"` |  |
 | tenant.site.description | string | `"Demo frontend"` |  |
@@ -105,6 +174,10 @@ storage:
 | nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
 | nodePool.spot.tolerations[0].value | string | `"spot"` |  |
 | nodePool.spot.tolerations[0].effect | string | `"NoSchedule"` |  |
+| customTier | object | `{"backupFrequency":"daily","maxReplicas":null,"minReplicas":null}` | Settings for `tenant.tier: custom`. Like the other tiers, it uses its own volume, `persistence.volumes.custom` (claim `<tenant>-pvc-custom`). |
+| customTier.minReplicas | int | `nil` | Replicas of api, backoffice, ws and the sample frontend (required for the custom tier). |
+| customTier.maxReplicas | int | `nil` | api, backoffice and ws autoscale up to this many replicas when it is higher than `minReplicas`; when they are equal the replica count is fixed (required for the custom tier). |
+| customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
 | secret | string | `"cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae"` |  |
 | sendgridApiKey | string | `""` |  |
 | publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
@@ -146,6 +219,7 @@ storage:
 | common.enabled | bool | `true` |  |
 | common.name | string | `"mzinga-common"` |  |
 | backoffice.name | string | `"mzinga-bo"` |  |
+| backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | backoffice.replicas | int | `1` |  |
 | backoffice.image.repository | string | `"mzinga/payload/gh/backoffice"` |  |
 | backoffice.image.tag | string | `"0.13.0"` |  |
@@ -168,7 +242,11 @@ storage:
 | backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY | string | `"0"` |  |
 | backoffice.otel_log_level | string | `""` |  |
 | backoffice.otel_console_exporter | string | `"1"` |  |
+| backoffice.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
+| backoffice.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| backoffice.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
 | api.name | string | `"mzinga-api"` |  |
+| api.hostname | string | `""` | Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | api.replicas | int | `1` |  |
 | api.image | object | `{"registry":"newesissrl.azurecr.io","repository":"mzinga/payload/gh/api","tag":"0.13.0"}` | Image specification for MZinga api. |
 | api.publicURL | string | `""` |  |
@@ -187,6 +265,9 @@ storage:
 | api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
 | api.otel_log_level | string | `""` |  |
 | api.otel_console_exporter | string | `"1"` |  |
+| api.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
+| api.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| api.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
 | storage | object | `{"config":{},"podLabels":{},"provider":"local","secretRef":"","serviceAccount":{"annotations":{},"create":false,"name":""}}` | Where api and backoffice store uploaded files. See "File Storage" in the mzinga-apps README. |
 | storage.provider | string | `"local"` | `local` (the tenant persistent volume), `s3`, `azure` or `gcs`. |
 | storage.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice, e.g. S3_BUCKET, S3_REGION, AZURE_STORAGE_CONTAINER_NAME, GCS_BUCKET, STORAGE_SIGNED_URL_EXPIRES_SECONDS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
@@ -197,6 +278,7 @@ storage:
 | storage.podLabels | object | `{}` | Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`. |
 | ws.enabled | bool | `false` | Enable WebSocket deployment |
 | ws.name | string | `"mzinga-ws"` |  |
+| ws.hostname | string | `""` | Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | ws.replicas | int | `1` |  |
 | ws.image.repository | string | `"mzinga/payload/ws-service"` |  |
 | ws.image.tag | string | `""` |  |
@@ -218,8 +300,12 @@ storage:
 | ws.customization | object | `{}` |  |
 | ws.otel_log_level | string | `""` |  |
 | ws.otel_console_exporter | string | `"1"` |  |
+| ws.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
+| ws.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| ws.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
 | sampleFrontend.enabled | bool | `false` | Enable sample frontend for MZinga |
 | sampleFrontend.name | string | `"mzinga-sample-fe"` |  |
+| sampleFrontend.hostname | string | `""` | Public hostname. Empty: `sample-fe-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | sampleFrontend.replicas | int | `1` |  |
 | sampleFrontend.image.repository | string | `"mzinga/payload/sample-frontend"` |  |
 | sampleFrontend.image.tag | string | `""` |  |
@@ -230,8 +316,11 @@ storage:
 | sampleFrontend.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
 | sampleFrontend.tolerations | list | `[]` |  |
 | sampleFrontend.affinity | object | `{}` | Affinities for MZinga frontend service |
+| sampleFrontend.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| sampleFrontend.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
 | sync.enabled | bool | `false` |  |
 | sync.name | string | `"mzinga-to-zitadel"` |  |
+| sync.hostname | string | `""` | Public hostname. Empty: `sync.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | sync.replicas | int | `1` |  |
 | sync.env | string | `"prod"` |  |
 | sync.image.repository | string | `"mzinga-to-zitadel"` |  |
@@ -261,6 +350,8 @@ storage:
 | sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key | string | `"mzinga.io/tenants"` |  |
 | sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator | string | `"In"` |  |
 | sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].values[0] | string | `"true"` |  |
+| sync.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| sync.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
 | zitadel_database.name | string | `"zitadel-db"` |  |
 | zitadel_database.backup_enabled | bool | `false` |  |
 | zitadel_database.secret | string | `"zitadel-database-jobs-secret"` |  |
@@ -273,6 +364,24 @@ storage:
 | zitadel_database.tolerations | list | `[]` |  |
 | telemetry.tempo_service_name | string | `"tempo.monitoring"` |  |
 | telemetry.exporter_otlp_endpoint | string | `"http://opentelemetry-collector-mzinga.monitoring:4318"` |  |
+| rolloutOnEveryUpgrade | bool | `false` | Recreate every pod on every upgrade, even when nothing changed (the chart's former behaviour). Otherwise pods restart only when their spec or their ConfigMaps change. |
+| exposure | object | `{"gateway":{"annotations":{},"labels":{},"parentRefs":[]},"publicMetrics":true,"type":"ingress"}` | How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster. |
+| exposure.type | string | `"ingress"` | `ingress` (networking.k8s.io/v1 Ingress), `gateway` (Gateway API HTTPRoute) or `none`. |
+| exposure.publicMetrics | bool | `true` | Route `/metrics` (port 8888) through the Ingress or HTTPRoute. Set to false to keep metrics reachable only inside the cluster. |
+| exposure.gateway.parentRefs | list | `[]` | Gateways the HTTPRoutes attach to, required when `type` is `gateway`. TLS is terminated on the Gateway listener, e.g. `[{name: example-gateway, namespace: gateway-system, sectionName: https}]`. |
+| exposure.gateway.labels | object | `{}` | Labels for every HTTPRoute. |
+| exposure.gateway.annotations | object | `{}` | Annotations for every HTTPRoute. |
+| autoscaling | object | `{"behavior":{},"targetCPUUtilizationPercentage":50,"targetMemoryUtilizationPercentage":null}` | Defaults for the HorizontalPodAutoscalers of api, backoffice and ws. |
+| autoscaling.targetCPUUtilizationPercentage | int | `50` | Target average CPU utilization, in percent of the CPU request. |
+| autoscaling.targetMemoryUtilizationPercentage | int | `nil` | Target average memory utilization, in percent of the memory request. Empty: not used. |
+| autoscaling.behavior | object | `{}` | HPA `behavior` (scale up and down policies). |
+| podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget for each workload that runs at least 2 replicas. |
+| podDisruptionBudget.maxUnavailable | int | `1` | Pods of a workload that may be unavailable during voluntary disruptions such as node drains. |
+| podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"AlwaysAllow"` | Allows evicting pods that aren't ready, so they don't block node drains (Kubernetes 1.27+). |
+| topologySpread.enabled | bool | `true` | Spread the pods of each workload across nodes and zones. |
+| topologySpread.topologyKeys | list | `["kubernetes.io/hostname","topology.kubernetes.io/zone"]` | Topology domains to spread across. Zones only apply to clusters with zone labels. |
+| topologySpread.maxSkew | int | `1` |  |
+| topologySpread.whenUnsatisfiable | string | `"ScheduleAnyway"` | `ScheduleAnyway` is a preference: pods still start on single-node or single-zone clusters. |
 | tolerations | list | `[]` |  |
 | storageClasses | object | `{"aws":{},"azure":{},"google":{}}` | Storage classes to be created for MZinga deployment. |
 | storageClasses.azure | object | `{}` | Storage classes to use Azure file shares. Refer to this documentation: https://learn.microsoft.com/en-us/azure/aks/azure-csi-files-storage-provision |

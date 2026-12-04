@@ -18,10 +18,3 @@ home: https://github.com/mzinga-io/mzinga-apps
 keywords:
   - mzinga
   - newesis
-dependencies:
-  - name: common
-    version: 2.41.0
-    repository: https://charts.bitnami.com/bitnami
-    condition: common.enabled
-    tags:
-      - newesis-common

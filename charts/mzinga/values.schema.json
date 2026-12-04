@@ -395,10 +395,8 @@
         "common": {
             "type": "object",
             "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
                 "name": {
+                    "description": "Name of the ConfigMap with the settings shared by api and backoffice.",
                     "type": "string"
                 }
             }

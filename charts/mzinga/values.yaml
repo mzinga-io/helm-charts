@@ -116,7 +116,7 @@ scheduler:
   name: mzinga-scheduler
   debug: true
 common:
-  enabled: true
+  # -- Name of the ConfigMap with the settings shared by api and backoffice.
   name: mzinga-common
 backoffice:
   name: mzinga-bo

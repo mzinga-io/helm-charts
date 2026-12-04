@@ -21,10 +21,6 @@ A Helm chart for Kubernetes to deploy an MZinga instance.
 
 Kubernetes: `>=1.25.0-0`
 
-| Repository | Name | Version |
-|------------|------|---------|
-| https://charts.bitnami.com/bitnami | common | 2.41.0 |
-
 ## File storage
 
 By default, api and backoffice keep uploaded files on the tenant persistent volume (`storage.provider: local`). To use S3, Azure Blob Storage or Google Cloud Storage, set `storage.provider`, put non-secret settings in `storage.config`, and put credentials in a Secret named by `storage.secretRef`, or use workload identity. The settings are described in the "File Storage" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#file-storage).
@@ -306,8 +302,7 @@ backoffice:
 | copy_files_hook.tolerations | list | `[]` |  |
 | scheduler.name | string | `"mzinga-scheduler"` |  |
 | scheduler.debug | bool | `true` |  |
-| common.enabled | bool | `true` |  |
-| common.name | string | `"mzinga-common"` |  |
+| common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
 | backoffice.name | string | `"mzinga-bo"` |  |
 | backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | backoffice.replicas | int | `1` |  |

@@ -31,6 +31,9 @@ tenant:
       slug: "contact-us"
       uri: "/contact-us"
 nodePool:
+  # -- `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws,
+  # the sample frontend and sync, using the Spot label of the cloud configured in `storageClasses` (Azure, AWS or Google).
+  # The requirement is added to every required node selector term of the workload's `affinity`, or as a new term.
   priority: "Regular"
   spot:
     tolerations:

@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.8.0](https://img.shields.io/badge/Version-0.8.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.14.0](https://img.shields.io/badge/AppVersion-0.14.0-informational?style=flat-square)
+![Version: 0.8.0](https://img.shields.io/badge/Version-0.8.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.16.0](https://img.shields.io/badge/AppVersion-0.16.0-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -140,6 +140,96 @@ With `gateway`:
 - The `ingress.annotations` settings (ingress-nginx body size and timeouts) don't apply. Set request size limits and timeouts with your Gateway implementation's policies, or with `<workload>.httpRoute.timeouts` where the implementation supports them.
 
 `exposure.publicMetrics` (default `true`) routes `/metrics` (port 8888) through the Ingress or HTTPRoute. Set it to `false` to keep metrics inside the cluster; the Services still expose port 8888 for in-cluster scraping.
+
+## Access control
+
+api and backoffice run the same Mzinga server, so set access and SSO variables in **both** `api.customization` and `backoffice.customization`, with the same values. Variables starting with `PAYLOAD_PUBLIC_` are also sent to the browser (`env-config.js`): never put secrets in them. Details are in the "Roles and Access" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#roles-and-access).
+
+### Roles
+
+Requires mzinga-apps 0.15.0 or later.
+
+| Role | Can do | Admin panel |
+|---|---|---|
+| `admin` | Everything, including administration (users, custom entity definitions, webhooks, DB indexes, admin operations, scheduled tasks, communications). | Yes |
+| `editor` | Create, read, update and delete content, alerts, forms and form submissions. No administration. | Yes |
+| `mzinga-owner` | On the control-plane instance, manage the organizations, projects, environments and assets it owns. | Yes (Owners only) |
+| `public` | Frontend users, and the default role of new users (including SSO users). Read through the API; write nothing. | No |
+
+| Key | Description | Default (empty) |
+|---|---|---|
+| `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES` | Roles that can open the admin panel. | `admin,editor,mzinga-owner` |
+| `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES` | Roles that can write content. Don't add `public`. | `admin,editor` |
+| `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` | Extra roles to offer, comma-separated. | none |
+
+Only admins can change a user's roles.
+
+### API keys
+
+An API key authenticates as the user that owns it, with that user's roles: send `Authorization: users API-Key <key>`. Without SSO this is how applications integrate: create a dedicated user for each application, with only the roles it needs, and give it a key.
+
+- A key works only while its user's **Enable API Key** is ticked. Unticking it disables the key immediately.
+- By default only admins can issue, change or disable keys, for any user.
+- `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` (comma-separated, empty by default) lets users with those roles enable, disable and change **their own** key, never another user's. Requires mzinga-apps 0.16.0 or later.
+
+```yaml
+api:
+  customization:
+    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
+backoffice:
+  customization:
+    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
+```
+
+## Single sign-on (Zitadel or another OIDC provider)
+
+SSO is off by default. The login is standard OIDC (authorization code with PKCE, then the userinfo endpoint), so Zitadel, Keycloak and other providers work. The variable names say `ZITADEL` for historical reasons.
+
+In the provider, create an application of type **User Agent** (PKCE, no client secret), with the authorization code grant and this redirect URI registered: `https://<backoffice hostname>/oauth/zitadel/callback`. Any path works, as long as it matches `PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI`.
+
+| Key | Description |
+|---|---|
+| `PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN` | `"true"` to enable SSO. |
+| `PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID` | Client ID of the provider application. |
+| `PAYLOAD_PUBLIC_ZITADEL_ORGANIZATION_ID` | Zitadel organization ID, added to the scope as `urn:zitadel:iam:org:id:<id>`. Leave empty for other providers. |
+| `PAYLOAD_PUBLIC_ZITADEL_AUTHORIZE_ENDPOINT` | e.g. `https://<zitadel domain>/oauth/v2/authorize`. |
+| `PAYLOAD_PUBLIC_ZITADEL_TOKEN_ENDPOINT` | e.g. `https://<zitadel domain>/oauth/v2/token`. |
+| `PAYLOAD_PUBLIC_ZITADEL_USER_INFO` | e.g. `https://<zitadel domain>/oidc/v1/userinfo`. Required when SSO is enabled: without it, password logins stop working too. |
+| `PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI` | The redirect URI registered in the provider, on the backoffice hostname. |
+| `PAYLOAD_PUBLIC_OIDC_SCOPE` | Optional. Default `openid email profile urn:zitadel:iam:user:metadata`; for other providers e.g. `openid email profile`. |
+| `PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"`. |
+
+The chart already sets the SSO cookie name (`<tenant>_idp_token`) and the cookie domain.
+
+**Users.** On the first login the user is created with the `public` role, unless the provider supplies roles. An existing user with the same email is linked only if the provider reports the email as verified.
+
+**Roles from the provider** (server-side variables, mzinga-apps 0.15.1 or later):
+
+| Key | Description | Default |
+|---|---|---|
+| `OIDC_ROLES_SOURCE` | `zitadel-metadata`: the Zitadel user metadata key `roles` (`admin,editor` or `["admin","editor"]`). `claim`: the userinfo claim named by `OIDC_ROLES_CLAIM`. | `zitadel-metadata` |
+| `OIDC_ROLES_CLAIM` | Claim path for the `claim` source: `urn:zitadel:iam:org:project:roles` for Zitadel project roles (enable "Assert Roles on Authentication" on the project), `realm_access.roles` for Keycloak realm roles, `groups`, ... | none |
+| `OIDC_ROLES_MAPPING` | JSON object mapping provider roles to Mzinga roles, e.g. `{"cms-editors":"editor","cms-admins":"admin"}`. Unmapped roles pass through; unknown roles are dropped. | none |
+| `OIDC_MISSING_ROLES_POLICY` | When the provider supplies no known role: `keep` leaves the user's roles unchanged, `default` resets them to `public` (use it when roles are managed only in the provider). | `keep` |
+
+With an SSO session, the user's profile and roles are read from the provider on every request, so changes in the provider apply right away. API keys don't go through the provider: disable a user's key in Mzinga when you remove the user from the provider.
+
+```yaml
+api:
+  customization: &sso
+    PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN: "true"
+    PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID: "[CLIENT_ID]"
+    PAYLOAD_PUBLIC_ZITADEL_ORGANIZATION_ID: "[ORG_ID]"
+    PAYLOAD_PUBLIC_ZITADEL_AUTHORIZE_ENDPOINT: https://zitadel.example.com/oauth/v2/authorize
+    PAYLOAD_PUBLIC_ZITADEL_TOKEN_ENDPOINT: https://zitadel.example.com/oauth/v2/token
+    PAYLOAD_PUBLIC_ZITADEL_USER_INFO: https://zitadel.example.com/oidc/v1/userinfo
+    PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI: https://admin.example.com/oauth/zitadel/callback
+    OIDC_ROLES_SOURCE: claim
+    OIDC_ROLES_CLAIM: "urn:zitadel:iam:org:project:roles"
+    OIDC_ROLES_MAPPING: '{"cms-editors":"editor","cms-admins":"admin"}'
+backoffice:
+  customization: *sso   # same values on both
+```
 
 ## Values
 

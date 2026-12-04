@@ -255,7 +255,7 @@ backoffice:
 | tenant.site.formPage.title | string | `"Contact Us"` |  |
 | tenant.site.formPage.slug | string | `"contact-us"` |  |
 | tenant.site.formPage.uri | string | `"/contact-us"` |  |
-| nodePool.priority | string | `"Regular"` |  |
+| nodePool.priority | string | `"Regular"` | `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws, the sample frontend and sync, using the Spot label of the cloud configured in `storageClasses` (Azure, AWS or Google). The requirement is added to every required node selector term of the workload's `affinity`, or as a new term. |
 | nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
 | nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
 | nodePool.spot.tolerations[0].value | string | `"spot"` |  |

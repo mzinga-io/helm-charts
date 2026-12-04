@@ -1,0 +1,130 @@
+suite: test Spot node pool affinity
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should require Spot nodes without any custom affinity
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      nodePool.priority: Spot
+      storageClasses.azure.example: {}
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms
+          value:
+            - matchExpressions:
+                - key: kubernetes.azure.com/scalesetpriority
+                  operator: In
+                  values: ["spot"]
+
+  - it: should keep a custom affinity without node affinity and add the Spot term
+    template: templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      nodePool.priority: Spot
+      storageClasses.google.example: {}
+      backoffice.affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    role: backoffice
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].weight
+          value: 100
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms
+          value:
+            - matchExpressions:
+                - key: cloud.google.com/gke-provisioning
+                  operator: In
+                  values: ["spot"]
+
+  - it: should add the Spot expression to every required node selector term, after rendering templates
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      nodePool.priority: Spot
+      storageClasses.aws.example: {}
+      api.affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: example.com/tenant
+                    operator: In
+                    values: ["{{ .Values.tenant.name }}"]
+              - matchFields:
+                  - key: metadata.name
+                    operator: In
+                    values: ["node-a"]
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms
+          value:
+            - matchExpressions:
+                - key: example.com/tenant
+                  operator: In
+                  values: ["demo"]
+                - key: eks.amazonaws.com/capacityType
+                  operator: In
+                  values: ["SPOT"]
+            - matchFields:
+                - key: metadata.name
+                  operator: In
+                  values: ["node-a"]
+              matchExpressions:
+                - key: eks.amazonaws.com/capacityType
+                  operator: In
+                  values: ["SPOT"]
+
+  - it: should leave the affinity unchanged on the Regular node pool
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      storageClasses.azure.example: {}
+      api.affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 1
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    role: api
+    asserts:
+      - notExists:
+          path: spec.template.spec.affinity.nodeAffinity
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].weight
+          value: 1
+
+  - it: should add nothing on Spot when no cloud storage class selects the Spot label
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      nodePool.priority: Spot
+    asserts:
+      - notExists:
+          path: spec.template.spec.affinity

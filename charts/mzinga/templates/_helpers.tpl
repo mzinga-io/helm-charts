@@ -322,12 +322,36 @@ Usage: {{ include "mzinga.tplvalues.render" (dict "value" .Values.path "context"
 {{- end }}
 {{- end -}}
 
+{{/*
+Pod affinity: the workload's `affinity` (templates allowed). With
+`nodePool.priority: Spot`, the Spot node label of the cloud selected by
+`storageClasses` (mzinga.spot_affinity) is also required: it's added to every
+required node selector term, or as a new term when there is none.
+Usage: {{ include "mzinga.affinity" (dict "affinity" .Values.api.affinity "context" $) }}
+*/}}
 {{- define "mzinga.affinity" }}
-  {{- if .affinity }}
-affinity: {{- include "mzinga.tplvalues.render" (dict "value" .affinity "context" .context) | nindent 8 }}
-    {{- if eq .context.Values.nodePool.priority "Spot" }}
-      {{- include "mzinga.spot_affinity" .context | nindent 14 }}
+  {{- $affinity := dict }}
+  {{- with .affinity }}
+    {{- $affinity = include "mzinga.tplvalues.render" (dict "value" . "context" $.context) | fromYaml }}
+  {{- end }}
+  {{- if eq .context.Values.nodePool.priority "Spot" }}
+    {{- $spot := include "mzinga.spot_affinity" .context | fromYamlArray }}
+    {{- if $spot }}
+      {{- $nodeAffinity := get $affinity "nodeAffinity" | default dict }}
+      {{- $required := get $nodeAffinity "requiredDuringSchedulingIgnoredDuringExecution" | default dict }}
+      {{- $terms := get $required "nodeSelectorTerms" | default (list dict) }}
+      {{- $merged := list }}
+      {{- range $terms }}
+        {{- $expressions := concat (get . "matchExpressions" | default list) $spot }}
+        {{- $merged = append $merged (merge (dict "matchExpressions" $expressions) .) }}
+      {{- end }}
+      {{- $_ := set $required "nodeSelectorTerms" $merged }}
+      {{- $_ := set $nodeAffinity "requiredDuringSchedulingIgnoredDuringExecution" $required }}
+      {{- $_ := set $affinity "nodeAffinity" $nodeAffinity }}
     {{- end }}
+  {{- end }}
+  {{- if $affinity }}
+affinity: {{- toYaml $affinity | nindent 8 }}
   {{- end }}
 {{- end }}
 

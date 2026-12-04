@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.7.3](https://img.shields.io/badge/Version-0.7.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.14.0](https://img.shields.io/badge/AppVersion-0.14.0-informational?style=flat-square)
+![Version: 0.8.0](https://img.shields.io/badge/Version-0.8.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.14.0](https://img.shields.io/badge/AppVersion-0.14.0-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -240,6 +240,7 @@ With `gateway`:
 | backoffice.customization.PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC | string | `"https://via.placeholder.com/180x180/FFFF00"` |  |
 | backoffice.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
 | backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY | string | `"0"` |  |
+| backoffice.customization.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES | string | `""` | API keys: comma-separated roles whose users can enable, disable and change their own API key, e.g. `editor`. Empty (default): only admins manage API keys. Admins can always manage every user's key; a listed role only its own. A key works only while its user's "Enable API Key" is ticked. Set the same value in `api.customization`. |
 | backoffice.otel_log_level | string | `""` |  |
 | backoffice.otel_console_exporter | string | `"1"` |  |
 | backoffice.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
@@ -264,6 +265,7 @@ With `gateway`:
 | api.resources.limits.memory | string | `"500Mi"` |  |
 | api.resources.limits.cpu | int | `1` |  |
 | api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
+| api.customization.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES | string | `""` | API keys: comma-separated roles whose users can enable, disable and change their own API key, e.g. `editor`. Empty (default): only admins manage API keys. Admins can always manage every user's key; a listed role only its own. A key works only while its user's "Enable API Key" is ticked. Set the same value in `backoffice.customization`. |
 | api.otel_log_level | string | `""` |  |
 | api.otel_console_exporter | string | `"1"` |  |
 | api.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |

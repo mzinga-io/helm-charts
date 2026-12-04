@@ -307,9 +307,24 @@ spec:
   {{- end -}}
 {{- end }}
 
+{{/*
+Renders a value that may contain templates, e.g. `{{ .Values.tenant.name }}`.
+Strings are rendered as they are, other values as YAML. Same output as
+Bitnami common's "common.tplvalues.render", which this chart used to depend on.
+Usage: {{ include "mzinga.tplvalues.render" (dict "value" .Values.path "context" $) }}
+*/}}
+{{- define "mzinga.tplvalues.render" -}}
+{{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+{{- if contains "{{" (toJson .value) }}
+  {{- tpl $value .context }}
+{{- else }}
+  {{- $value }}
+{{- end }}
+{{- end -}}
+
 {{- define "mzinga.affinity" }}
   {{- if .affinity }}
-affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context" .context) | nindent 8 }}
+affinity: {{- include "mzinga.tplvalues.render" (dict "value" .affinity "context" .context) | nindent 8 }}
     {{- if eq .context.Values.nodePool.priority "Spot" }}
       {{- include "mzinga.spot_affinity" .context | nindent 14 }}
     {{- end }}
@@ -319,9 +334,9 @@ affinity: {{- include "common.tplvalues.render" (dict "value" .affinity "context
 {{- define "mzinga.tolerations" }}
   {{- if eq .context.Values.nodePool.priority "Spot" }}
   {{- $tolerations := concat .tolerations .context.Values.nodePool.spot.tolerations -}}
-tolerations: {{- include "common.tplvalues.render" (dict "value" $tolerations "context" .context) | nindent 8 }}
+tolerations: {{- include "mzinga.tplvalues.render" (dict "value" $tolerations "context" .context) | nindent 8 }}
   {{- else -}}
-tolerations: {{- include "common.tplvalues.render" (dict "value" .tolerations "context" .context) | nindent 8 }}
+tolerations: {{- include "mzinga.tplvalues.render" (dict "value" .tolerations "context" .context) | nindent 8 }}
   {{- end }}
 {{- end }}
 

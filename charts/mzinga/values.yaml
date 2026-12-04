@@ -160,6 +160,10 @@ backoffice:
     PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC: https://via.placeholder.com/180x180/FFFF00
     PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
     PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"
+    # -- API keys: comma-separated roles whose users can enable, disable and change their own API key, e.g. `editor`.
+    # Empty (default): only admins manage API keys. Admins can always manage every user's key; a listed role only its own.
+    # A key works only while its user's "Enable API Key" is ticked. Set the same value in `api.customization`.
+    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: ""
   otel_log_level: ""
   otel_console_exporter: "1"
   # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.
@@ -216,6 +220,10 @@ api:
       cpu: 1
   customization:
     PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
+    # -- API keys: comma-separated roles whose users can enable, disable and change their own API key, e.g. `editor`.
+    # Empty (default): only admins manage API keys. Admins can always manage every user's key; a listed role only its own.
+    # A key works only while its user's "Enable API Key" is ticked. Set the same value in `backoffice.customization`.
+    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: ""
   otel_log_level: ""
   otel_console_exporter: "1"
   # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.

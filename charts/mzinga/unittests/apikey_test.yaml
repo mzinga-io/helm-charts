@@ -1,0 +1,29 @@
+suite: test API key self-service roles
+templates:
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should render PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES empty by default (admins only)
+    asserts:
+      - equal:
+          path: data.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES
+          value: ""
+
+  - it: should render the configured self-service roles on api and backoffice
+    set:
+      api.customization.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
+      backoffice.customization.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
+    asserts:
+      - equal:
+          path: data.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES
+          value: editor
+
+  - it: should keep the other customization keys
+    template: templates/api-configMap.yaml
+    asserts:
+      - equal:
+          path: data.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS
+          value: organizations,projects,environments,assets

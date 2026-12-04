@@ -17,6 +17,9 @@
                     "properties": {
                         "PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS": {
                             "type": "string"
+                        },
+                        "PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES": {
+                            "type": "string"
                         }
                     }
                 },
@@ -210,6 +213,9 @@
                             "type": "string"
                         },
                         "PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY": {
+                            "type": "string"
+                        },
+                        "PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES": {
                             "type": "string"
                         }
                     }

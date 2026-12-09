@@ -560,6 +560,16 @@
                                     }
                                 }
                             }
+                        },
+                        "cloud": {
+                            "description": "Cloud whose Spot node label is required: azure, aws or google. Empty: the cloud configured in storageClasses.",
+                            "type": "string",
+                            "enum": [
+                                "",
+                                "azure",
+                                "aws",
+                                "google"
+                            ]
                         }
                     }
                 }
@@ -591,6 +601,10 @@
                             }
                         }
                     }
+                },
+                "manageVolumes": {
+                    "description": "Create the tenant volumes, claims and storage classes. false: use existing <tenant>-pvc-<tier> claims created outside the chart.",
+                    "type": "boolean"
                 }
             }
         },

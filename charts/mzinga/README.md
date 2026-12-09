@@ -86,6 +86,22 @@ Replicas of api, backoffice, ws and the sample frontend follow `tenant.tier`; sy
 - Pods are spread across nodes and zones with `ScheduleAnyway` topology spread constraints (`topologySpread`), which are preferences only. `<workload>.topologySpreadConstraints` replaces them for one workload.
 - Pods restart when their spec or their ConfigMaps change. Set `rolloutOnEveryUpgrade: true` to restart them on every upgrade, as earlier chart versions did, for example when using mutable image tags such as `latest`.
 
+### Volumes created outside the chart
+
+By default the chart creates the tenant volumes: the claims in `persistence.volumes`, the storage classes in `storageClasses` and, with no cloud storage class, a `local` StorageClass and a hostPath PersistentVolume. When the claims already exist, for example created by Terraform on Azure Files, set:
+
+```yaml
+persistence:
+  manageVolumes: false
+nodePool:
+  spot:
+    cloud: azure  # only with nodePool.priority: Spot
+```
+
+- The chart then creates no PersistentVolume, PersistentVolumeClaim, StorageClass or storage credentials Secret. Workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`; `pvc_sync_hook` mounts `<tenant>-pvc-basic`, `-pro` and `-ultra` (and `-custom` on the custom tier), so create them all.
+- The custom tier no longer requires `persistence.volumes.custom`.
+- `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
+
 ### Upgrading from earlier chart versions
 
 - With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.
@@ -255,7 +271,8 @@ backoffice:
 | tenant.site.formPage.title | string | `"Contact Us"` |  |
 | tenant.site.formPage.slug | string | `"contact-us"` |  |
 | tenant.site.formPage.uri | string | `"/contact-us"` |  |
-| nodePool.priority | string | `"Regular"` | `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws, the sample frontend and sync, using the Spot label of the cloud configured in `storageClasses` (Azure, AWS or Google). The requirement is added to every required node selector term of the workload's `affinity`, or as a new term. |
+| nodePool.priority | string | `"Regular"` | `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws, the sample frontend and sync, using the Spot label of the cloud in `nodePool.spot.cloud`, or of the cloud configured in `storageClasses` (Azure, AWS or Google) when it is empty. The requirement is added to every required node selector term of the workload's `affinity`, or as a new term. |
+| nodePool.spot.cloud | string | `""` | `azure`, `aws` or `google`: the cloud whose Spot node label is required. Empty: the cloud configured in `storageClasses`. Set it when `storageClasses` is empty, for example with `persistence.manageVolumes: false`. |
 | nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
 | nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
 | nodePool.spot.tolerations[0].value | string | `"spot"` |  |
@@ -475,5 +492,6 @@ backoffice:
 | storageClasses.azure | object | `{}` | Storage classes to use Azure file shares. Refer to this documentation: https://learn.microsoft.com/en-us/azure/aks/azure-csi-files-storage-provision |
 | storageClasses.aws | object | `{}` | Storage classes to use AWS Elastic File system. refer to this documentation: https://aws.amazon.com/blogs/containers/introducing-efs-csi-dynamic-provisioning/ |
 | storageClasses.google | object | `{}` | Storage classes to use Google Filestore. refer to this documentation: https://cloud.google.com/filestore/docs/csi-driver#storage-class |
-| persistence | object | `{"volumes":{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}}` | Persistence section describe which volumes and claims will be created |
+| persistence | object | `{"manageVolumes":true,"volumes":{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}}` | Persistence section describe which volumes and claims will be created |
+| persistence.manageVolumes | bool | `true` | Create the tenant volumes: the `<tenant>-pvc-<name>` claims in `volumes`, the storage classes in `storageClasses` and, with no cloud storage class, the `local` StorageClass and a hostPath PersistentVolume. `false`: the chart creates none of them and the workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`, created outside the chart (for example by Terraform). `pvc_sync_hook` then needs the `basic`, `pro` and `ultra` claims. |
 | persistence.volumes | object | `{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}` | Volumes specification |

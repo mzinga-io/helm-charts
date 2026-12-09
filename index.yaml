@@ -2,6 +2,29 @@ apiVersion: v1
 entries:
   mzinga:
   - apiVersion: v2
+    appVersion: 0.18.0
+    created: "2026-12-09T07:38:59.256940088Z"
+    description: A Helm chart for Kubernetes to deploy an MZinga instance.
+    digest: 607b296a1ca511442e5fe035de1b974809e9748eb63edd19d50f1bb2f7486307
+    home: https://github.com/mzinga-io/mzinga-apps
+    icon: https://www.newesis.com/wp-content/uploads/2019/05/cropped-newesis.png
+    keywords:
+    - mzinga
+    - newesis
+    kubeVersion: '>=1.25.0-0'
+    maintainers:
+    - email: contact@newesis.com
+      name: Newesis Team
+      url: https://www.newesis.com/#:~:text=as%2Da%2Dservice-,Our%20People
+    name: mzinga
+    sources:
+    - https://github.com/mzinga-io/helm-charts
+    - https://github.com/mzinga-io/mzinga-apps
+    type: application
+    urls:
+    - https://github.com/mzinga-io/helm-charts/releases/download/mzinga-0.9.15/mzinga-0.9.15.tgz
+    version: 0.9.15
+  - apiVersion: v2
     appVersion: 0.16.2
     created: "2026-12-08T09:48:11.878331473Z"
     description: A Helm chart for Kubernetes to deploy an MZinga instance.
@@ -1503,4 +1526,4 @@ entries:
     urls:
     - https://github.com/mzinga-io/helm-charts/releases/download/mzinga-0.5.18/mzinga-0.5.18.tgz
     version: 0.5.18
-generated: "2026-12-08T09:48:11.878529673Z"
+generated: "2026-12-09T07:38:59.257182088Z"

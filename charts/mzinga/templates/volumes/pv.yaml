@@ -1,3 +1,4 @@
+{{- if eq (include "mzinga.persistence.manageVolumes" .) "true" }}
 {{- if not (or .Values.storageClasses.azure .Values.storageClasses.aws .Values.storageClasses.google) }}
 apiVersion: v1
 kind: PersistentVolume
@@ -11,4 +12,5 @@ spec:
     - ReadWriteMany
   hostPath:
     path: "/app/{{ .Values.tenant.name }}"
+{{- end }}
 {{- end }}

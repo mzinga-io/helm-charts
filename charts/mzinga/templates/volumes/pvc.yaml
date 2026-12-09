@@ -1,3 +1,4 @@
+{{- if eq (include "mzinga.persistence.manageVolumes" .) "true" }}
 {{- $releaseName := .Release.Name }}
 {{- $tenant := .Values.tenant.name }}
 {{- $storageClasses := .Values.storageClasses }}
@@ -24,4 +25,5 @@ spec:
     requests:
       storage: {{ $v.capacity }}
 ---
+{{- end }}
 {{- end }}

@@ -1,3 +1,4 @@
+{{- if eq (include "mzinga.persistence.manageVolumes" .) "true" }}
 {{- $releaseName := .Release.Name }}
 {{- range $k, $v := .Values.storageClasses.google }}
 {{- $storageClassSuffix := lower $k }}
@@ -30,4 +31,5 @@ reclaimPolicy: {{ $v.reclaimPolicy }}
 allowVolumeExpansion: {{ $v.allowVolumeExpansion }}
 volumeBindingMode: {{ $v.volumeBindingMode }}
 ---
+{{- end }}
 {{- end }}

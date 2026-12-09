@@ -178,7 +178,7 @@ Checks tenant.tier and the custom tier settings.
   {{- if lt $max $min -}}
     {{- fail (printf "customTier.maxReplicas (%d) must be at least customTier.minReplicas (%d)" $max $min) -}}
   {{- end -}}
-  {{- if not (hasKey (.Values.persistence.volumes | default dict) "custom") -}}
+  {{- if and (eq (include "mzinga.persistence.manageVolumes" .) "true") (not (hasKey (.Values.persistence.volumes | default dict) "custom")) -}}
     {{- fail "persistence.volumes.custom is required when tenant.tier is custom: it defines the tenant volume <tenant>-pvc-custom" -}}
   {{- end -}}
   {{- if not (has ($custom.backupFrequency | default "daily") (list "daily" "weekly" "monthly")) -}}
@@ -288,18 +288,52 @@ spec:
     {{ $schedule }}
 {{- end }}
 
-{{- define "mzinga.spot_affinity" }}
+{{/*
+"true" when the chart creates the tenant volumes, claims and storage classes
+(persistence.manageVolumes, default true).
+*/}}
+{{- define "mzinga.persistence.manageVolumes" -}}
+{{- $persistence := .Values.persistence | default dict -}}
+{{- if and (hasKey $persistence "manageVolumes") (eq (toString $persistence.manageVolumes) "false") -}}
+false
+{{- else -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Cloud whose Spot node label is used: nodePool.spot.cloud, or the cloud
+configured in storageClasses when it is empty.
+*/}}
+{{- define "mzinga.spot_cloud" -}}
+{{- $cloud := dig "spot" "cloud" "" (.Values.nodePool | default dict) | toString | lower -}}
+{{- if not $cloud -}}
   {{- if gt (len .Values.storageClasses.azure) 0 -}}
+    {{- $cloud = "azure" -}}
+  {{- else if gt (len .Values.storageClasses.aws) 0 -}}
+    {{- $cloud = "aws" -}}
+  {{- else if gt (len .Values.storageClasses.google) 0 -}}
+    {{- $cloud = "google" -}}
+  {{- end -}}
+{{- else if not (has $cloud (list "azure" "aws" "google")) -}}
+  {{- fail (printf "nodePool.spot.cloud must be azure, aws or google, got %q" $cloud) -}}
+{{- end -}}
+{{- $cloud -}}
+{{- end }}
+
+{{- define "mzinga.spot_affinity" }}
+  {{- $cloud := include "mzinga.spot_cloud" . -}}
+  {{- if eq $cloud "azure" -}}
 - key: "kubernetes.azure.com/scalesetpriority"
   operator: "In"
   values:
   - "spot"
-  {{- else if gt (len .Values.storageClasses.aws) 0 -}}
+  {{- else if eq $cloud "aws" -}}
 - key: "eks.amazonaws.com/capacityType"
   operator: "In"
   values:
   - "SPOT"
-  {{- else if gt (len .Values.storageClasses.google) 0 -}}
+  {{- else if eq $cloud "google" -}}
 - key: "cloud.google.com/gke-provisioning"
   operator: "In"
   values:

@@ -1,0 +1,156 @@
+suite: test volumes managed outside the chart
+templates:
+  - templates/volumes/*.yaml
+  - templates/storageclasses/*.yaml
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/pvc-sync/job.yaml
+  - templates/validate.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should create the claim, the local volume and the local storage class by default
+    templates:
+      - templates/volumes/pvc.yaml
+      - templates/volumes/pv.yaml
+      - templates/storageclasses/local.yaml
+    set:
+      tenant.name: sample-app
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should create no claim when manageVolumes is false
+    template: templates/volumes/pvc.yaml
+    set:
+      persistence.manageVolumes: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create no local volume when manageVolumes is false
+    template: templates/volumes/pv.yaml
+    set:
+      persistence.manageVolumes: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create no local storage class when manageVolumes is false
+    template: templates/storageclasses/local.yaml
+    set:
+      persistence.manageVolumes: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create no cloud storage class nor credentials when manageVolumes is false
+    templates:
+      - templates/storageclasses/azure.yaml
+      - templates/volumes/secret.yaml
+    set:
+      persistence.manageVolumes: false
+      storageClasses.azure:
+        storageAccount:
+          name: example
+          key: "[PLACEHOLDER]"
+        tier:
+          hot:
+            skuName: Premium_LRS
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should mount the existing tenant claim when manageVolumes is false
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      persistence.manageVolumes: false
+      tenant.name: sample-app
+      tenant.tier: pro
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tenant-mount
+            persistentVolumeClaim:
+              claimName: sample-app-pvc-pro
+          any: true
+
+  - it: should not require persistence.volumes.custom on the custom tier when manageVolumes is false
+    template: templates/validate.yaml
+    set:
+      persistence.manageVolumes: false
+      tenant.tier: custom
+      customTier.minReplicas: 2
+      customTier.maxReplicas: 4
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should still require persistence.volumes.custom on the custom tier by default
+    template: templates/validate.yaml
+    set:
+      tenant.tier: custom
+      customTier.minReplicas: 2
+      customTier.maxReplicas: 4
+    asserts:
+      - failedTemplate:
+          errorPattern: "persistence.volumes.custom is required"
+
+  - it: should mount the tier claims in the pvc-sync hook when manageVolumes is false and volumes are unset
+    template: templates/pvc-sync/job.yaml
+    set:
+      persistence.manageVolumes: false
+      persistence.volumes: null
+      pvc_sync_hook.enabled: true
+      tenant.name: sample-app
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: uploads-ultra
+            persistentVolumeClaim:
+              claimName: sample-app-pvc-ultra
+
+  - it: should use the Spot label of nodePool.spot.cloud without storage classes
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      persistence.manageVolumes: false
+      nodePool.priority: Spot
+      nodePool.spot.cloud: azure
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms
+          value:
+            - matchExpressions:
+                - key: kubernetes.azure.com/scalesetpriority
+                  operator: In
+                  values: ["spot"]
+
+  - it: should prefer nodePool.spot.cloud over the storage classes
+    template: templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    values:
+      - ./values/google.yaml
+    set:
+      nodePool.priority: Spot
+      nodePool.spot.cloud: aws
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms
+          value:
+            - matchExpressions:
+                - key: eks.amazonaws.com/capacityType
+                  operator: In
+                  values: ["SPOT"]

@@ -79,6 +79,22 @@ Replicas of api, backoffice, ws and the sample frontend follow `tenant.tier`; sy
 - Pods are spread across nodes and zones with `ScheduleAnyway` topology spread constraints (`topologySpread`), which are preferences only. `<workload>.topologySpreadConstraints` replaces them for one workload.
 - Pods restart when their spec or their ConfigMaps change. Set `rolloutOnEveryUpgrade: true` to restart them on every upgrade, as earlier chart versions did, for example when using mutable image tags such as `latest`.
 
+### Volumes created outside the chart
+
+By default the chart creates the tenant volumes: the claims in `persistence.volumes`, the storage classes in `storageClasses` and, with no cloud storage class, a `local` StorageClass and a hostPath PersistentVolume. When the claims already exist, for example created by Terraform on Azure Files, set:
+
+```yaml
+persistence:
+  manageVolumes: false
+nodePool:
+  spot:
+    cloud: azure  # only with nodePool.priority: Spot
+```
+
+- The chart then creates no PersistentVolume, PersistentVolumeClaim, StorageClass or storage credentials Secret. Workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`; `pvc_sync_hook` mounts `<tenant>-pvc-basic`, `-pro` and `-ultra` (and `-custom` on the custom tier), so create them all.
+- The custom tier no longer requires `persistence.volumes.custom`.
+- `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
+
 ### Upgrading from earlier chart versions
 
 - With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.

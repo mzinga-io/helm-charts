@@ -32,10 +32,14 @@ tenant:
       uri: "/contact-us"
 nodePool:
   # -- `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws,
-  # the sample frontend and sync, using the Spot label of the cloud configured in `storageClasses` (Azure, AWS or Google).
+  # the sample frontend and sync, using the Spot label of the cloud in `nodePool.spot.cloud`, or of the cloud configured in
+  # `storageClasses` (Azure, AWS or Google) when it is empty.
   # The requirement is added to every required node selector term of the workload's `affinity`, or as a new term.
   priority: "Regular"
   spot:
+    # -- `azure`, `aws` or `google`: the cloud whose Spot node label is required. Empty: the cloud configured in `storageClasses`.
+    # Set it when `storageClasses` is empty, for example with `persistence.manageVolumes: false`.
+    cloud: ""
     tolerations:
       - key: "kubernetes.azure.com/scalesetpriority"
         operator: "Equal"
@@ -557,6 +561,11 @@ storageClasses:
 
 # -- Persistence section describe which volumes and claims will be created
 persistence:
+  # -- Create the tenant volumes: the `<tenant>-pvc-<name>` claims in `volumes`, the storage classes in `storageClasses`
+  # and, with no cloud storage class, the `local` StorageClass and a hostPath PersistentVolume.
+  # `false`: the chart creates none of them and the workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`,
+  # created outside the chart (for example by Terraform). `pvc_sync_hook` then needs the `basic`, `pro` and `ultra` claims.
+  manageVolumes: true
   # -- Volumes specification
   volumes:
     basic:

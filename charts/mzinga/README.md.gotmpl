@@ -61,6 +61,27 @@ storage:
   secretRef: example-gcs-credentials
 ```
 
+## Event delivery
+
+Settings for webhooks, event subscriptions and the outbox go in `events`. They need mzinga-apps with event subscriptions; older versions ignore them. Non-secret settings (`HOOKS_*` and `OUTBOX_*` keys only) go in `events.config`; secrets go in a Secret named by `events.secretRef`, loaded by api and backoffice. The settings are described in the "Event subscriptions" and "Guaranteed delivery (outbox)" sections of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#event-subscriptions).
+
+```yaml
+events:
+  config:
+    HOOKS_REQUIRE_HTTPS: "true"
+    HOOKS_ALLOWED_URL_PATTERNS: "https://*.example.com/*"
+  secretRef: example-events-secrets
+```
+
+The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `PAYLOAD_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
+
+```bash
+kubectl create secret generic example-events-secrets \
+  --from-literal=MZINGA_SECRETS_KEY="$(openssl rand -base64 32)"
+```
+
+Keep `MZINGA_SECRETS_KEY` once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
+
 ## Availability
 
 Replicas of api, backoffice, ws and the sample frontend follow `tenant.tier`; sync uses `sync.replicas`. api, backoffice and ws get a HorizontalPodAutoscaler on the pro and ultra tiers:

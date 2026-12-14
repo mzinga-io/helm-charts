@@ -1,0 +1,2 @@
+{{- /* Validates .Values.events on every render; see mzinga.events.validate. */ -}}
+{{- include "mzinga.events.validate" . -}}

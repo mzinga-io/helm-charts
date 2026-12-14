@@ -1149,6 +1149,28 @@
         "tolerations": {
             "type": "array"
         },
+        "events": {
+            "description": "Event delivery settings for api and backoffice. See \"Event subscriptions\" and \"Guaranteed delivery (outbox)\" in the mzinga-apps README.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "config": {
+                    "description": "Non-secret settings, passed as environment variables to api and backoffice. Only HOOKS_* and OUTBOX_* keys.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                        ]
+                    }
+                },
+                "secretRef": {
+                    "description": "Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY and HOOKS_SIGNING_SECRET.",
+                    "type": "string"
+                }
+            }
+        },
         "ws": {
             "type": "object",
             "properties": {

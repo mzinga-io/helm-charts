@@ -479,3 +479,31 @@ File storage (see .Values.storage). Shared by the api and backoffice deployments
     name: {{ .Values.storage.secretRef }}
 {{- end }}
 {{- end }}
+
+{{/*
+Event delivery settings (see .Values.events). Shared by the api and backoffice deployments.
+*/}}
+{{- define "mzinga.events.validate" -}}
+{{- range $key, $_ := .Values.events.config -}}
+{{- if regexMatch "SECRET|KEY|PASSWORD|TOKEN|CREDENTIALS" $key -}}
+{{- fail (printf "events.config.%s looks like a credential: put it in the Secret named by events.secretRef" $key) -}}
+{{- end -}}
+{{- if not (regexMatch "^(HOOKS|OUTBOX)_" $key) -}}
+{{- fail (printf "events.config.%s is not an event delivery setting: only HOOKS_* and OUTBOX_* keys are allowed" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{- define "mzinga.events.env" -}}
+{{- range $key, $value := .Values.events.config }}
+- name: {{ $key }}
+  value: {{ $value | toString | quote }}
+{{- end }}
+{{- end }}
+
+{{- define "mzinga.events.envFrom" -}}
+{{- if .Values.events.secretRef }}
+- secretRef:
+    name: {{ .Values.events.secretRef }}
+{{- end }}
+{{- end }}

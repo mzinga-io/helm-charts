@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.10.6](https://img.shields.io/badge/Version-0.10.6-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.20.1](https://img.shields.io/badge/AppVersion-0.20.1-informational?style=flat-square)
+![Version: 0.11.0](https://img.shields.io/badge/Version-0.11.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.20.1](https://img.shields.io/badge/AppVersion-0.20.1-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -67,6 +67,27 @@ storage:
     GCS_BUCKET: example-bucket
   secretRef: example-gcs-credentials
 ```
+
+## Event delivery
+
+Settings for webhooks, event subscriptions and the outbox go in `events`. They need mzinga-apps with event subscriptions; older versions ignore them. Non-secret settings (`HOOKS_*` and `OUTBOX_*` keys only) go in `events.config`; secrets go in a Secret named by `events.secretRef`, loaded by api and backoffice. The settings are described in the "Event subscriptions" and "Guaranteed delivery (outbox)" sections of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#event-subscriptions).
+
+```yaml
+events:
+  config:
+    HOOKS_REQUIRE_HTTPS: "true"
+    HOOKS_ALLOWED_URL_PATTERNS: "https://*.example.com/*"
+  secretRef: example-events-secrets
+```
+
+The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `PAYLOAD_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
+
+```bash
+kubectl create secret generic example-events-secrets \
+  --from-literal=MZINGA_SECRETS_KEY="$(openssl rand -base64 32)"
+```
+
+Keep `MZINGA_SECRETS_KEY` once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
 
 ## Availability
 
@@ -381,6 +402,9 @@ backoffice:
 | storage.serviceAccount.name | string | `""` | Service account to create or use. Defaults to `<release>-storage` when `create` is true. |
 | storage.serviceAccount.annotations | object | `{}` | Annotations for the created service account, e.g. `eks.amazonaws.com/role-arn`, `iam.gke.io/gcp-service-account` or `azure.workload.identity/client-id`. |
 | storage.podLabels | object | `{}` | Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`. |
+| events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
+| events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
+| events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |
 | ws.enabled | bool | `false` | Enable WebSocket deployment |
 | ws.name | string | `"mzinga-ws"` |  |
 | ws.hostname | string | `""` | Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |

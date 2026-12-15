@@ -1,0 +1,120 @@
+suite: test rolling restart permission
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/restart-rbac.yaml
+  - templates/storage.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should create a ServiceAccount, a narrow Role and its binding by default
+    templates:
+      - templates/restart-rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: ServiceAccount
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: mzinga-mzinga
+        documentIndex: 0
+      - isKind:
+          of: Role
+        documentIndex: 1
+      - equal:
+          path: rules
+          value:
+            - apiGroups: ["apps"]
+              resources: ["deployments"]
+              resourceNames: ["mzinga-api", "mzinga-bo"]
+              verbs: ["get", "patch"]
+        documentIndex: 1
+      - equal:
+          path: subjects[0].name
+          value: mzinga-mzinga
+        documentIndex: 2
+
+  - it: should run api and backoffice with it and tell them what to restart
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: mzinga-mzinga
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_RESTART_DEPLOYMENTS
+            value: mzinga-api,mzinga-bo
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: POD_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
+
+  - it: should add image pull secrets to the created ServiceAccount
+    templates:
+      - templates/restart-rbac.yaml
+    set:
+      restart.serviceAccount.imagePullSecrets:
+        - name: example-pull
+    asserts:
+      - equal:
+          path: imagePullSecrets
+          value:
+            - name: example-pull
+        documentIndex: 0
+
+  - it: should bind the storage ServiceAccount instead of creating one
+    templates:
+      - templates/restart-rbac.yaml
+    set:
+      storage.serviceAccount.create: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: subjects[0].name
+          value: mzinga-storage
+        documentIndex: 1
+
+  - it: should render nothing and change nothing when disabled
+    templates:
+      - templates/restart-rbac.yaml
+    set:
+      restart.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should keep the pods on the default ServiceAccount when disabled
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    set:
+      restart.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.serviceAccountName
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_RESTART_DEPLOYMENTS
+            value: mzinga-api,mzinga-bo

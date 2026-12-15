@@ -1598,6 +1598,34 @@
                     }
                 }
             }
+        },
+        "restart": {
+            "description": "Rolling restart of api and backoffice from Mzinga.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "description": "Give api and backoffice a ServiceAccount with a Role that can only get and patch their own Deployments.",
+                    "type": "boolean"
+                },
+                "serviceAccount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "name": {
+                            "description": "ServiceAccount to create. Defaults to <release>-mzinga.",
+                            "type": "string"
+                        },
+                        "imagePullSecrets": {
+                            "description": "Image pull secrets for the created ServiceAccount.",
+                            "type": "array",
+                            "items": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

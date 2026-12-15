@@ -537,3 +537,29 @@ Credentials for the sync service (see .Values.sync.existingSecret).
 {{- define "mzinga.sync.secretName" -}}
 {{- default (printf "%s-credentials" .Values.sync.name) .Values.sync.existingSecret -}}
 {{- end }}
+
+{{/*
+ServiceAccount of api and backoffice: the storage one when set (workload
+identity), else the restart one when restart.enabled, else none (namespace
+default).
+*/}}
+{{- define "mzinga.app.serviceAccountName" -}}
+{{- $storage := include "mzinga.storage.serviceAccountName" . -}}
+{{- if $storage -}}
+{{- $storage -}}
+{{- else if .Values.restart.enabled -}}
+{{- default (printf "%s-mzinga" .Release.Name) .Values.restart.serviceAccount.name -}}
+{{- end -}}
+{{- end }}
+
+{{/* Env for the rolling restart (decision AO2). */}}
+{{- define "mzinga.restart.env" -}}
+{{- if .Values.restart.enabled }}
+- name: MZINGA_RESTART_DEPLOYMENTS
+  value: {{ printf "%s,%s" .Values.api.name .Values.backoffice.name | quote }}
+- name: POD_NAMESPACE
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.namespace
+{{- end }}
+{{- end }}

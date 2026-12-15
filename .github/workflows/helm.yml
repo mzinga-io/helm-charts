@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - main
+      - release/2.0
   push:
     branches:
       - main
@@ -35,7 +36,7 @@ jobs:
       - name: Run chart-testing (list-changed)
         id: list-changed
         run: |
-          changed="$(ct list-changed --config .github/workflows/chart-testing/ct.yaml)"
+          changed="$(ct list-changed --config .github/workflows/chart-testing/ct.yaml --target-branch "${{ github.base_ref || 'main' }}")"
           if [[ -n "$changed" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
@@ -61,7 +62,7 @@ jobs:
         run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version 1.2.1 --verify=false
 
       - name: Run chart-testing (lint)
-        run: ct lint --config .github/workflows/chart-testing/ct.yaml
+        run: ct lint --config .github/workflows/chart-testing/ct.yaml --target-branch "${{ github.base_ref || 'main' }}"
 
       - name: Run Helm unit tests
         id: helm-unit-tests

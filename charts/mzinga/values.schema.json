@@ -1035,6 +1035,10 @@
                 "hostname": {
                     "description": "Public hostname; empty uses the default pattern. Can use templates.",
                     "type": "string"
+                },
+                "existingSecret": {
+                    "description": "Name of an existing Secret with MZINGA_API_KEY, REPOSITORY_PAT and ZITADEL_BEARER_TOKEN for the sync service.",
+                    "type": "string"
                 }
             }
         },
@@ -1570,6 +1574,28 @@
                         "weekly",
                         "monthly"
                     ]
+                }
+            }
+        },
+        "credentials": {
+            "description": "Credentials for api and backoffice, loaded with envFrom from a Secret.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "existingSecret": {
+                    "description": "Name of an existing Secret with PAYLOAD_SECRET and SENDGRID_API_KEY, used instead of the chart-managed one.",
+                    "type": "string"
+                },
+                "env": {
+                    "description": "Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                        ]
+                    }
                 }
             }
         }

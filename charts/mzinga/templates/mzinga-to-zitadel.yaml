@@ -23,7 +23,7 @@ spec:
         role: sync
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
         {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.sync "context" $) | nindent 8 }}
-      {{- include "mzinga.podAnnotations" (dict "configMaps" (list ) "context" $) | nindent 6 }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list ) "checksums" (dict "credentials" (toJson (list .Values.sync.mzinga.apiKey .Values.sync.repository.pat .Values.sync.zitadel.bearerToken .Values.sync.existingSecret))) "context" $) | nindent 6 }}
     spec:
       {{- include "mzinga.affinity" (dict "affinity" .Values.sync.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.sync.tolerations  "context" $) | nindent 6 }}
@@ -33,6 +33,9 @@ spec:
           {{- include "mzinga.image" (dict "image" .Values.sync.image "context" $) | nindent 10 }}
           ports:
             - containerPort: {{ .Values.containerPort | default 3000 }}
+          envFrom:
+            - secretRef:
+                name: {{ include "mzinga.sync.secretName" . }}
           env:
             - name: DISABLE_TRACING
               value: {{ .Values.sync.otel.disableTracing | quote }}
@@ -50,8 +53,6 @@ spec:
               value: {{ .Values.sync.name }}
             - name: MZINGA_INSTANCE_URL
               value: http://{{ .Values.backoffice.name }}-svc:{{ .Values.containerPort | default 3000 }}
-            - name: MZINGA_API_KEY
-              value: {{ .Values.sync.mzinga.apiKey | default "THIS_MUST_BE_CHANGED" }}
             - name: REPOSITORY_BASE_URL
               value: {{ .Values.sync.repository.baseUrl }}
             - name: REPOSITORY_INSTANCES_URL
@@ -62,10 +63,6 @@ spec:
               value: {{ .Values.sync.repository.baseUrl }}{{ .Values.sync.repository.pushesUrl }}
             - name: REPOSITORY_QUEUE_URL
               value: {{ .Values.sync.repository.baseUrl }}{{ .Values.sync.repository.queueUrl }}
-            - name: REPOSITORY_PAT
-              value: {{ .Values.sync.repository.pat }}
-            - name: ZITADEL_BEARER_TOKEN
-              value: {{ .Values.sync.zitadel.bearerToken }}
             {{- include "mzinga.dd_unified_tagging.env_variables" . | nindent 12 }}
           {{- if .Values.sync.resources }}
           resources: {{- toYaml .Values.sync.resources | nindent 12 }}

@@ -28,7 +28,7 @@ tests:
           path: spec.template.spec.serviceAccountName
       - lengthEqual:
           path: spec.template.spec.containers[0].envFrom
-          count: 3
+          count: 4
 
   - it: should not create a service account by default
     templates:

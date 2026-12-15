@@ -268,6 +268,15 @@ storage:
     annotations: {}
   # -- Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`.
   podLabels: {}
+# -- Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README.
+events:
+  # -- Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys,
+  # e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS.
+  # Credentials are rejected here: put them in the Secret named by `secretRef`.
+  config: {}
+  # -- Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets
+  # of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions).
+  secretRef: ""
 ws:
   # -- Enable WebSocket deployment
   enabled: false

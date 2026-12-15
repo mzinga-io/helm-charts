@@ -1,0 +1,117 @@
+suite: test event delivery settings
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/events.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+tests:
+  - it: should add nothing by default
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].envFrom
+          count: 3
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOOKS_REQUIRE_HTTPS
+            value: "true"
+
+  - it: should pass event settings and the secret to api and backoffice
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    set:
+      events.config.HOOKS_REQUIRE_HTTPS: true
+      events.config.HOOKS_ALLOWED_URL_PATTERNS: "https://*.example.com/*"
+      events.config.OUTBOX_MAX_ATTEMPTS: 12
+      events.secretRef: example-events-secrets
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOOKS_REQUIRE_HTTPS
+            value: "true"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HOOKS_ALLOWED_URL_PATTERNS
+            value: "https://*.example.com/*"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OUTBOX_MAX_ATTEMPTS
+            value: "12"
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: example-events-secrets
+      - lengthEqual:
+          path: spec.template.spec.containers[0].envFrom
+          count: 4
+
+  - it: should keep the storage secret next to the events secret
+    templates:
+      - templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      storage.secretRef: example-storage-creds
+      events.secretRef: example-events-secrets
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].envFrom
+          count: 5
+
+  - it: should reject a credential in events.config
+    templates:
+      - templates/events.yaml
+    set:
+      events.config.HOOKS_SIGNING_SECRET: example
+    asserts:
+      - failedTemplate:
+          errorMessage: "events.config.HOOKS_SIGNING_SECRET looks like a credential: put it in the Secret named by events.secretRef"
+
+  - it: should reject MZINGA_SECRETS_KEY in events.config
+    templates:
+      - templates/events.yaml
+    set:
+      events.config.MZINGA_SECRETS_KEY: example
+    asserts:
+      - failedTemplate:
+          errorMessage: "events.config.MZINGA_SECRETS_KEY looks like a credential: put it in the Secret named by events.secretRef"
+
+  - it: should reject keys that are not event delivery settings
+    templates:
+      - templates/events.yaml
+    set:
+      events.config.PAYLOAD_PUBLIC_SERVER_URL: https://tenant.example.com
+    asserts:
+      - failedTemplate:
+          errorMessage: "events.config.PAYLOAD_PUBLIC_SERVER_URL is not an event delivery setting: only HOOKS_* and OUTBOX_* keys are allowed"
+
+  - it: should render nothing when settings are valid
+    templates:
+      - templates/events.yaml
+    set:
+      events.config.OUTBOX_RELAY_ENABLED: false
+    asserts:
+      - hasDocuments:
+          count: 0

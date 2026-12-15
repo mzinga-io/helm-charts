@@ -46,6 +46,7 @@ spec:
             - configMapRef:
                 name: {{ .Values.backoffice.name }}-customization
             {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
           env:
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
@@ -61,6 +62,7 @@ spec:
               value: {{ .Values.backoffice.name }}
             {{- include "mzinga.dd_unified_tagging.env_variables" . | nindent 12 }}
             {{- include "mzinga.storage.env" . | nindent 12 }}
+            {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
           {{- if .Values.backoffice.resources }}
           resources: {{- toYaml .Values.backoffice.resources | nindent 12 }}
           {{- end }}

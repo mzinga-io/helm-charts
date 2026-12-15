@@ -25,7 +25,7 @@ spec:
         {{- range $key, $value := .Values.storage.podLabels }}
         {{ $key }}: {{ $value | toString | quote }}
         {{- end }}
-      {{- include "mzinga.podAnnotations" (dict "configMaps" (list "api-configMap.yaml" "common-configMap.yaml") "context" $) | nindent 6 }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list "api-configMap.yaml" "common-configMap.yaml") "checksums" (dict "credentials" (toJson (list .Values.secret .Values.sendgridApiKey .Values.credentials))) "context" $) | nindent 6 }}
     spec:
       {{- with (include "mzinga.storage.serviceAccountName" .) }}
       serviceAccountName: {{ . }}
@@ -43,6 +43,8 @@ spec:
                 name: {{ .Values.database.secretRef }}
             - configMapRef:
                 name: {{ .Values.common.name }}
+            - secretRef:
+                name: {{ include "mzinga.credentials.secretName" . }}
             - configMapRef:
                 name: {{ .Values.api.name }}-customization
             {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}

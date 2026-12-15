@@ -21,7 +21,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].envFrom
-          count: 3
+          count: 4
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
@@ -64,7 +64,7 @@ tests:
               name: example-events-secrets
       - lengthEqual:
           path: spec.template.spec.containers[0].envFrom
-          count: 4
+          count: 5
 
   - it: should keep the storage secret next to the events secret
     templates:
@@ -78,7 +78,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].envFrom
-          count: 5
+          count: 6
 
   - it: should reject a credential in events.config
     templates:

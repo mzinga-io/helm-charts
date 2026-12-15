@@ -144,13 +144,17 @@ topologySpreadConstraints:
 Pod template annotations: checksums of the ConfigMaps the pod loads, so a
 configuration change rolls the pods, plus a per-release timestamp when
 rolloutOnEveryUpgrade is enabled.
-Input: dict "configMaps" (list "<template file>" ...) "context" $
+Input: dict "configMaps" (list "<template file>" ...) "context" $, optionally
+"checksums" (dict "<name>" "<content>" ...) for content not in a listed template.
 */}}
 {{- define "mzinga.podAnnotations" -}}
 {{- $ctx := .context -}}
 {{- $annotations := dict -}}
 {{- range .configMaps }}
   {{- $_ := set $annotations (printf "checksum/%s" (trimSuffix ".yaml" .)) (include (print $ctx.Template.BasePath "/" .) $ctx | sha256sum) -}}
+{{- end }}
+{{- range $name, $content := (.checksums | default dict) }}
+  {{- $_ := set $annotations (printf "checksum/%s" $name) ($content | sha256sum) -}}
 {{- end }}
 {{- if $ctx.Values.rolloutOnEveryUpgrade }}
   {{- $_ := set $annotations "releaseTime" (dateInZone "2006-01-02T15:04:05Z" (now) "UTC") -}}
@@ -506,4 +510,30 @@ Event delivery settings (see .Values.events). Shared by the api and backoffice d
 - secretRef:
     name: {{ .Values.events.secretRef }}
 {{- end }}
+{{- end }}
+
+{{/*
+Credentials for api and backoffice (see .Values.credentials): the Secret they
+load with envFrom, chart-managed unless credentials.existingSecret is set.
+*/}}
+{{- define "mzinga.credentials.secretName" -}}
+{{- default (printf "%s-credentials" .Values.common.name) .Values.credentials.existingSecret -}}
+{{- end }}
+
+{{- define "mzinga.credentials.validate" -}}
+{{- range $key, $_ := .Values.credentials.env -}}
+{{- if hasPrefix "PAYLOAD_PUBLIC_" $key -}}
+{{- fail (printf "credentials.env.%s: PAYLOAD_PUBLIC_ variables are built into the admin bundle and are never secret; use api.customization and backoffice.customization" $key) -}}
+{{- end -}}
+{{- if or (eq $key "PAYLOAD_SECRET") (eq $key "SENDGRID_API_KEY") -}}
+{{- fail (printf "credentials.env.%s: use the `secret` and `sendgridApiKey` values" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Credentials for the sync service (see .Values.sync.existingSecret).
+*/}}
+{{- define "mzinga.sync.secretName" -}}
+{{- default (printf "%s-credentials" .Values.sync.name) .Values.sync.existingSecret -}}
 {{- end }}

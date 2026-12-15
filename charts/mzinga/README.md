@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.12.0](https://img.shields.io/badge/Version-0.12.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.27.0](https://img.shields.io/badge/AppVersion-0.27.0-informational?style=flat-square)
+![Version: 0.13.0](https://img.shields.io/badge/Version-0.13.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.27.0](https://img.shields.io/badge/AppVersion-0.27.0-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -92,6 +92,12 @@ The chart then ignores `secret`, `sendgridApiKey` and `credentials.env`. Pods do
 The sync service (`sync.enabled`) works the same way: `sync.mzinga.apiKey`, `sync.repository.pat` and `sync.zitadel.bearerToken` go into `<sync.name>-credentials`, or set `sync.existingSecret` to a Secret with `MZINGA_API_KEY`, `REPOSITORY_PAT` and `ZITADEL_BEARER_TOKEN`.
 
 Upgrading rolls api, backoffice and sync once. Don't change the value of `secret` while moving it: Mzinga uses it for sessions and to derive encryption keys.
+
+## Rolling restart
+
+With `restart.enabled` (default), the chart gives api and backoffice a ServiceAccount (`<release>-mzinga`) bound to a Role that can only `get` and `patch` the api and backoffice Deployments, and passes their names in `MZINGA_RESTART_DEPLOYMENTS`. Mzinga uses it for the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`: a rolling restart, like `kubectl rollout restart`. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead and no new one is created.
+
+Upgrading moves api and backoffice from the namespace's `default` ServiceAccount to the new one. If the Mzinga images are pulled with secrets attached to `default`, list them in `restart.serviceAccount.imagePullSecrets` (otherwise the new pods can't pull, and the rollout stops with the old pods still running). Set `restart.enabled: false` to keep the old behaviour: the button restarts only the pod that served the request.
 
 ## Event delivery
 
@@ -430,6 +436,10 @@ backoffice:
 | storage.serviceAccount.name | string | `""` | Service account to create or use. Defaults to `<release>-storage` when `create` is true. |
 | storage.serviceAccount.annotations | object | `{}` | Annotations for the created service account, e.g. `eks.amazonaws.com/role-arn`, `iam.gke.io/gcp-service-account` or `azure.workload.identity/client-id`. |
 | storage.podLabels | object | `{}` | Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`. |
+| restart | object | `{"enabled":true,"serviceAccount":{"imagePullSecrets":[],"name":""}}` | Rolling restart of api and backoffice from Mzinga: the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`. See "Restarting an instance" in the mzinga-apps README. |
+| restart.enabled | bool | `true` | Give api and backoffice a ServiceAccount with a Role that can only `get` and `patch` their own Deployments. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead. |
+| restart.serviceAccount.name | string | `""` | ServiceAccount to create. Defaults to `<release>-mzinga`. |
+| restart.serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images. |
 | events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
 | events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
 | events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |

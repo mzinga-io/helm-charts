@@ -86,6 +86,12 @@ The sync service (`sync.enabled`) works the same way: `sync.mzinga.apiKey`, `syn
 
 Upgrading rolls api, backoffice and sync once. Don't change the value of `secret` while moving it: Mzinga uses it for sessions and to derive encryption keys.
 
+## Rolling restart
+
+With `restart.enabled` (default), the chart gives api and backoffice a ServiceAccount (`<release>-mzinga`) bound to a Role that can only `get` and `patch` the api and backoffice Deployments, and passes their names in `MZINGA_RESTART_DEPLOYMENTS`. Mzinga uses it for the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`: a rolling restart, like `kubectl rollout restart`. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead and no new one is created.
+
+Upgrading moves api and backoffice from the namespace's `default` ServiceAccount to the new one. If the Mzinga images are pulled with secrets attached to `default`, list them in `restart.serviceAccount.imagePullSecrets` (otherwise the new pods can't pull, and the rollout stops with the old pods still running). Set `restart.enabled: false` to keep the old behaviour: the button restarts only the pod that served the request.
+
 ## Event delivery
 
 Settings for webhooks, event subscriptions and the outbox go in `events`. They need mzinga-apps with event subscriptions; older versions ignore them. Non-secret settings (`HOOKS_*` and `OUTBOX_*` keys only) go in `events.config`; secrets go in a Secret named by `events.secretRef`, loaded by api and backoffice. The settings are described in the "Event subscriptions" and "Guaranteed delivery (outbox)" sections of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#event-subscriptions).

@@ -24,8 +24,9 @@ tests:
           content:
             name: STORAGE_PROVIDER
             value: local
-      - notExists:
+      - equal:
           path: spec.template.spec.serviceAccountName
+          value: mzinga-mzinga
       - lengthEqual:
           path: spec.template.spec.containers[0].envFrom
           count: 4

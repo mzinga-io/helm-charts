@@ -278,6 +278,18 @@ storage:
     annotations: {}
   # -- Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`.
   podLabels: {}
+# -- Rolling restart of api and backoffice from Mzinga: the dashboard "Restart instance" button and
+# `POST /api/management/v1/instances/restart`. See "Restarting an instance" in the mzinga-apps README.
+restart:
+  # -- Give api and backoffice a ServiceAccount with a Role that can only `get` and `patch` their own
+  # Deployments. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead.
+  enabled: true
+  serviceAccount:
+    # -- ServiceAccount to create. Defaults to `<release>-mzinga`.
+    name: ""
+    # -- Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the
+    # namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images.
+    imagePullSecrets: []
 # -- Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README.
 events:
   # -- Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys,

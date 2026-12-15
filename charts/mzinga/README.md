@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 0.11.3](https://img.shields.io/badge/Version-0.11.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.27.0](https://img.shields.io/badge/AppVersion-0.27.0-informational?style=flat-square)
+![Version: 0.12.0](https://img.shields.io/badge/Version-0.12.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.27.0](https://img.shields.io/badge/AppVersion-0.27.0-informational?style=flat-square)
 
 A Helm chart for Kubernetes to deploy an MZinga instance.
 
@@ -67,6 +67,31 @@ storage:
     GCS_BUCKET: example-bucket
   secretRef: example-gcs-credentials
 ```
+
+## Credentials
+
+api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`PAYLOAD_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`). Existing values keep working; the variables the pods see don't change.
+
+Other secret variables, such as `RABBITMQ_URL` or `HOOKSURL_*` URLs with tokens, can go in `credentials.env` instead of `api.customization`:
+
+```yaml
+credentials:
+  env:
+    RABBITMQ_URL: amqp://[USER]:[PASSWORD]@rabbitmq.example:5672
+```
+
+To manage the Secret outside the chart (External Secrets, Sealed Secrets, a CSI driver), create it with `PAYLOAD_SECRET`, `SENDGRID_API_KEY` and any other variables, and set:
+
+```yaml
+credentials:
+  existingSecret: example-mzinga-credentials
+```
+
+The chart then ignores `secret`, `sendgridApiKey` and `credentials.env`. Pods don't restart when an existing Secret changes: restart api and backoffice after a rotation.
+
+The sync service (`sync.enabled`) works the same way: `sync.mzinga.apiKey`, `sync.repository.pat` and `sync.zitadel.bearerToken` go into `<sync.name>-credentials`, or set `sync.existingSecret` to a Secret with `MZINGA_API_KEY`, `REPOSITORY_PAT` and `ZITADEL_BEARER_TOKEN`.
+
+Upgrading rolls api, backoffice and sync once. Don't change the value of `secret` while moving it: Mzinga uses it for sessions and to derive encryption keys.
 
 ## Event delivery
 
@@ -304,6 +329,9 @@ backoffice:
 | customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
 | secret | string | `"cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae"` |  |
 | sendgridApiKey | string | `""` |  |
+| credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (PAYLOAD_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
+| credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold PAYLOAD_SECRET and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
+| credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* variables, which end up in the admin bundle. |
 | publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
 | cron_jobs.extensibility | string | `"ce-enabler"` |  |
 | cron_jobs.scheduler | string | `"time-based-executions"` |  |
@@ -466,6 +494,7 @@ backoffice:
 | sync.repository.queueUrl | string | `"/_apis/pipelines/59/runs?api-version=7.1-preview.1"` |  |
 | sync.repository.pat | string | `""` |  |
 | sync.zitadel.bearerToken | string | `""` |  |
+| sync.existingSecret | string | `""` | Name of an existing Secret with MZINGA_API_KEY, REPOSITORY_PAT and ZITADEL_BEARER_TOKEN for the sync service. When set, `sync.mzinga.apiKey`, `sync.repository.pat` and `sync.zitadel.bearerToken` are ignored. |
 | sync.nodePool.priority | string | `"Regular"` |  |
 | sync.nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
 | sync.nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |

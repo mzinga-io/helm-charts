@@ -1,0 +1,32 @@
+suite: test NOTES.txt
+templates:
+  - templates/NOTES.txt
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: test-secret
+tests:
+  - it: should print no warning by default
+    asserts:
+      - notMatchRegexRaw:
+          pattern: WARNING
+
+  - it: should list role variables that are still set
+    set:
+      api.customization.PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES: admin
+      backoffice.customization.PAYLOAD_PUBLIC_ADDITIONAL_ROLES: author
+    asserts:
+      - matchRegexRaw:
+          pattern: "role variables are no longer read"
+      - matchRegexRaw:
+          pattern: "- api.customization.PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES"
+      - matchRegexRaw:
+          pattern: "- backoffice.customization.PAYLOAD_PUBLIC_ADDITIONAL_ROLES"
+
+  - it: should ignore role variables set to an empty value
+    set:
+      api.customization.PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES: ""
+    asserts:
+      - notMatchRegexRaw:
+          pattern: WARNING

@@ -157,6 +157,8 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 1.0 imports the definition files it finds there into the database, once.
 - The `time-based-executions` CronJob, its script and Secret are removed, with `cron_jobs` and `api.api_key`: scheduled tasks are fired by Mzinga itself (see [Scheduled tasks](#scheduled-tasks)). `scheduler.debug` is ignored.
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
+- The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 1.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
+- User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
 
 ### Upgrading from earlier chart versions
 
@@ -235,30 +237,15 @@ Requires mzinga-apps 0.15.0 or later.
 | `mzinga-owner` | On the control-plane instance, manage the organizations, projects, environments and assets it owns. | Yes (Owners only) |
 | `public` | Frontend users, and the default role of new users (including SSO users). Read through the API; write nothing. | No |
 
-| Key | Description | Default (empty) |
-|---|---|---|
-| `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES` | Roles that can open the admin panel. | `admin,editor,mzinga-owner` |
-| `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES` | Roles that can write content. Don't add `public`. | `admin,editor` |
-| `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` | Extra roles to offer, comma-separated. | none |
+Custom roles and their capabilities (open the backoffice, write content, read the audit log) are managed in Admin > Roles. Only admins can change a user's roles.
 
-Only admins can change a user's roles.
+The 0.x variables `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES`, `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES`, `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` are no longer read by mzinga-apps 1.0. At its first start, apps 1.0 copies their values into Admin > Roles. Keep them in `api.customization` and `backoffice.customization` for that first upgrade (either pod may run the copy), then remove them; `helm upgrade` prints a reminder while they're set.
 
-### API keys
+### API clients
 
-An API key authenticates as the user that owns it, with that user's roles: send `Authorization: users API-Key <key>`. Without SSO this is how applications integrate: create a dedicated user for each application, with only the roles it needs, and give it a key.
+Applications authenticate as API clients (Admin > API clients) and send `Authorization: api-clients API-Key <key>`. Each client has its own roles and a key shown once.
 
-- A key works only while its user's **Enable API Key** is ticked. Unticking it disables the key immediately.
-- By default only admins can issue, change or disable keys, for any user.
-- `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` (comma-separated, empty by default) lets users with those roles enable, disable and change **their own** key, never another user's. Requires mzinga-apps 0.16.0 or later.
-
-```yaml
-api:
-  customization:
-    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
-backoffice:
-  customization:
-    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
-```
+User API keys are off in mzinga-apps 1.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `PAYLOAD_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
 
 ## Single sign-on (Zitadel or another OIDC provider)
 

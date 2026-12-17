@@ -149,6 +149,15 @@ nodePool:
 - The custom tier no longer requires `persistence.volumes.custom`.
 - `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
 
+### Upgrading to chart 1.0
+
+Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the database. Definitions are created and changed through the admin UI or the API; plain collections apply without a restart, and auth or upload collections show a restart prompt (or take `restart=true` on the API).
+
+- The custom entity file pipeline is removed: the `ce-enabler` CronJob, the `copy_files_hook` Jobs, their scripts, and the `<tenant>-sa` ServiceAccount with its Role on Deployments. Helm deletes them on upgrade. A release that still sets `copy_files_hook.enabled: true` fails with a message; delete the key. `cron_jobs.extensibility` is ignored and can be deleted.
+- The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 1.0 imports the definition files it finds there into the database, once.
+- The scheduler CronJob takes its tolerations from `cron_jobs.tolerations` (it used `copy_files_hook.tolerations`).
+- The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
+
 ### Upgrading from earlier chart versions
 
 - With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.

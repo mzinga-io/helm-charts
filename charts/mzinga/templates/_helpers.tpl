@@ -576,3 +576,25 @@ release that still turns them on.
   {{- fail "copy_files_hook was removed in chart 1.0: custom entity definitions are managed through the API, see \"Upgrading to chart 1.0\" in the chart README" -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Scheduled tasks loop (ST1). "workload" is "app" (api and backoffice) or
+"scheduler" (the dedicated Deployment).
+*/}}
+{{- define "mzinga.scheduler.env" -}}
+{{- $mode := .context.Values.scheduler.mode | default "app" -}}
+{{- $on := or (and (eq .workload "app") (eq $mode "app")) (and (eq .workload "scheduler") (eq $mode "dedicated")) -}}
+- name: SCHEDULER_ENABLED
+  value: {{ ternary "true" "false" $on | quote }}
+{{- with .context.Values.scheduler.intervalMs }}
+- name: SCHEDULER_INTERVAL_MS
+  value: {{ int64 . | toString | quote }}
+{{- end }}
+{{- end }}
+
+{{- define "mzinga.scheduler.validate" -}}
+{{- $mode := .Values.scheduler.mode | default "app" -}}
+{{- if not (has $mode (list "app" "dedicated" "off")) -}}
+  {{- fail (printf "scheduler.mode must be app, dedicated or off, got %q" $mode) -}}
+{{- end -}}
+{{- end }}

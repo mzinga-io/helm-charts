@@ -1,0 +1,98 @@
+{{- if eq (.Values.scheduler.mode | default "app") "dedicated" }}
+{{- $image := dict "repository" (.Values.scheduler.image.repository | default .Values.api.image.repository) "tag" (.Values.scheduler.image.tag | default .Values.api.image.tag) "registry" (.Values.scheduler.image.registry | default .Values.api.image.registry) }}
+# Scheduled tasks loop (ST1): the api image with the loop on and no Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.scheduler.name }}
+  labels:
+    app: mzinga
+    role: scheduler
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+spec:
+  replicas: {{ .Values.scheduler.replicas | default 1 }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: mzinga
+      role: scheduler
+  template:
+    metadata:
+      labels:
+        app: mzinga
+        role: scheduler
+        helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+        {{- range $key, $value := .Values.storage.podLabels }}
+        {{ $key }}: {{ $value | toString | quote }}
+        {{- end }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list "api-configMap.yaml" "common-configMap.yaml") "checksums" (dict "credentials" (toJson (list .Values.secret .Values.sendgridApiKey .Values.credentials))) "context" $) | nindent 6 }}
+    spec:
+      {{- with (include "mzinga.app.serviceAccountName" .) }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      {{- include "mzinga.affinity" (dict "affinity" .Values.scheduler.affinity "context" $) | nindent 6 }}
+      {{- include "mzinga.tolerations" (dict "tolerations" .Values.scheduler.tolerations "context" $) | nindent 6 }}
+      containers:
+        - name: scheduler
+          {{- include "mzinga.image" (dict "image" $image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
+          ports:
+            - containerPort: {{ .Values.containerPort | default 3000 }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secretRef }}
+            - configMapRef:
+                name: {{ .Values.common.name }}
+            - secretRef:
+                name: {{ include "mzinga.credentials.secretName" . }}
+            - configMapRef:
+                name: {{ .Values.api.name }}-customization
+            {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
+          env:
+            # The loop writes: read from the primary.
+            - name: MONGODB_URI
+              value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
+            - name: PAYLOAD_PUBLIC_SERVER_URL
+              value: {{ .Values.api.publicURL }}
+            - name: OTEL_CONSOLE_EXPORTER
+              value: {{ .Values.api.otel_console_exporter | quote }}
+            - name: OTEL_LOG_LEVEL
+              value: {{ .Values.api.otel_log_level }}
+            - name: SERVICE_NAME
+              value: {{ .Values.scheduler.name }}
+            {{- include "mzinga.storage.env" . | nindent 12 }}
+            {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- include "mzinga.scheduler.env" (dict "workload" "scheduler" "context" $) | nindent 12 }}
+          {{- with .Values.scheduler.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          imagePullPolicy: Always
+          livenessProbe:
+            httpGet:
+              path: /probes/api/health
+              port: {{ .Values.containerPort | default 3000 }}
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /probes/ready
+              port: {{ .Values.containerPort | default 3000 }}
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
+          startupProbe:
+            httpGet:
+              path: /probes/startup
+              port: {{ .Values.containerPort | default 3000 }}
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
+          volumeMounts:
+          - mountPath: "/app/{{ .Values.tenant.name }}"
+            name: tenant-mount
+      volumes:
+      - name: tenant-mount
+        persistentVolumeClaim:
+          claimName: {{ .Values.tenant.name }}-pvc-{{ .Values.tenant.tier }}
+{{- end }}

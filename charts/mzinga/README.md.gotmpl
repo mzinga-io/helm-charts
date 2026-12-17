@@ -155,7 +155,7 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 
 - The custom entity file pipeline is removed: the `ce-enabler` CronJob, the `copy_files_hook` Jobs, their scripts, and the `<tenant>-sa` ServiceAccount with its Role on Deployments. Helm deletes them on upgrade. A release that still sets `copy_files_hook.enabled: true` fails with a message; delete the key. `cron_jobs.extensibility` is ignored and can be deleted.
 - The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 1.0 imports the definition files it finds there into the database, once.
-- The scheduler CronJob takes its tolerations from `cron_jobs.tolerations` (it used `copy_files_hook.tolerations`).
+- The `time-based-executions` CronJob, its script and Secret are removed, with `cron_jobs` and `api.api_key`: scheduled tasks are fired by Mzinga itself (see [Scheduled tasks](#scheduled-tasks)). `scheduler.debug` is ignored.
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
 
 ### Upgrading from earlier chart versions
@@ -164,6 +164,16 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - All pods restart once, because of the new topology spread constraints and annotations.
 - On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.
 - Pods no longer restart on upgrades that change nothing. Images with mutable tags (an empty `tag` means `latest`) aren't pulled again unless you set `rolloutOnEveryUpgrade: true` or pin the tags.
+
+## Scheduled tasks
+
+Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron schedule, from a loop inside the server; see "Scheduled tasks" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#scheduled-tasks). `scheduler.mode` selects where the loop runs:
+
+- `app` (default): in the api and backoffice pods. Every pod checks for due tasks, and each slot still fires once.
+- `dedicated`: in a separate Deployment (`scheduler.name`, the api image, no Service), with the loop turned off in api and backoffice. Use it to keep the work away from request-serving pods.
+- `off`: nowhere; no scheduled task fires.
+
+`scheduler.intervalMs` sets how often the loop looks for due tasks (default 60 seconds).
 
 ## Exposure
 

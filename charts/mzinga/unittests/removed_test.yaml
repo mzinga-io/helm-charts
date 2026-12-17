@@ -1,7 +1,6 @@
 suite: settings removed in chart 1.0
 templates:
   - templates/validate.yaml
-  - templates/scheduler/cronjob.yaml
 tests:
   - it: fails when copy_files_hook is still enabled
     template: templates/validate.yaml
@@ -19,16 +18,3 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
-  - it: the scheduler uses the cron_jobs tolerations
-    template: templates/scheduler/cronjob.yaml
-    set:
-      cron_jobs:
-        tolerations:
-          - key: example
-            operator: Exists
-    asserts:
-      - contains:
-          path: spec.jobTemplate.spec.template.spec.tolerations
-          content:
-            key: example
-            operator: Exists

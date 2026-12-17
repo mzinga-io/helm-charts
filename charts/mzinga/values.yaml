@@ -72,11 +72,6 @@ credentials:
   # Not for PAYLOAD_PUBLIC_* variables, which end up in the admin bundle.
   env: {}
 publicServerURL: https://admin-demo.mzinga.io
-cron_jobs:
-  scheduler: time-based-executions
-  ## Additional tolerations for all mzinga cronjobs
-  ##
-  tolerations: []
 database:
   secretRef: mzinga-users-creds
   serviceURI: mongodb-psmdb-db-newesis.mongodb.svc.cluster.local
@@ -123,9 +118,31 @@ pvc_sync_hook:
   ##
   tolerations: []
 
+# -- Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule.
 scheduler:
+  # -- Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once).
+  # `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice.
+  # `off`: nowhere (no scheduled task fires).
+  mode: app
   name: mzinga-scheduler
-  debug: true
+  # -- (int) How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000.
+  intervalMs: null
+  # -- Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability.
+  replicas: 1
+  # -- Image of the dedicated Deployment. Empty fields use `api.image`.
+  image:
+    repository: ""
+    tag: ""
+    registry: ""
+  resources:
+    requests:
+      memory: 250Mi
+      cpu: 0.1
+    limits:
+      memory: 500Mi
+      cpu: 0.5
+  tolerations: []
+  affinity: {}
 common:
   # -- Name of the ConfigMap with the settings shared by api and backoffice.
   name: mzinga-common
@@ -202,7 +219,6 @@ api:
     tag: ""
     registry: newesissrl.azurecr.io
   publicURL: ""
-  api_key: ""
   tolerations: []
   ingress:
     # -- Name of the ingress class that will be used when creating api ingress resource.

@@ -8,7 +8,9 @@ tenant:
   env: "prod"
   firstName: "sample"
   lastName: "tenant"
-  password: "84b60b91-628b-42e1-adf2-00c12482f27e"
+  # -- Password of the first admin user, created by the first-user hook when the local login is enabled
+  # (`backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"`). Required in that case.
+  password: ""
   # -- `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and
   # the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings.
   tier: "basic"
@@ -55,7 +57,9 @@ customTier:
   maxReplicas: null
   # -- Database backup frequency: `daily`, `weekly` or `monthly`.
   backupFrequency: daily
-secret: cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae
+# -- PAYLOAD_SECRET of api and backoffice (sessions and encryption keys). Required unless
+# `credentials.existingSecret` is set. Use a long random value, e.g. `openssl rand -hex 32`.
+secret: ""
 sendgridApiKey: ""
 # -- Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates
 # `<common.name>-credentials` with `secret` (PAYLOAD_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`.
@@ -84,7 +88,8 @@ database:
   backup_enabled: true
   cron_jobs:
     username: backup
-    password: backup123456
+    # -- Password of the backup database user. Required when `database.backup_enabled` is true.
+    password: ""
     configmap_scripts: mzinga-db-jobs-scripts
     secret: mzinga-db-jobs-secret
     azure_storage:
@@ -459,7 +464,8 @@ zitadel_database:
   psql_host: postgresql-hl.zitadel
   psql_port: "5432"
   psql_postgres_user: postgres
-  psql_postgres_password: postgres
+  # -- Required when `zitadel_database.backup_enabled` is true.
+  psql_postgres_password: ""
   debug: true
   tolerations: []
 telemetry:

@@ -65,6 +65,8 @@ storage:
 
 api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`PAYLOAD_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`). Existing values keep working; the variables the pods see don't change.
 
+The chart ships no default credentials. Set `secret` (or `credentials.existingSecret`), `tenant.password` while the local login is enabled, `database.cron_jobs.password` while `database.backup_enabled` is true, and `zitadel_database.psql_postgres_password` while `zitadel_database.backup_enabled` is true; rendering fails with a message when one of them is missing. Releases that relied on the defaults of earlier chart versions must now set the same values explicitly: changing `secret` logs every user out and makes data encrypted with the old value unreadable.
+
 Other secret variables, such as `RABBITMQ_URL` or `HOOKSURL_*` URLs with tokens, can go in `credentials.env` instead of `api.customization`:
 
 ```yaml

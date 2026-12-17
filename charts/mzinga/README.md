@@ -72,6 +72,8 @@ storage:
 
 api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`PAYLOAD_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`). Existing values keep working; the variables the pods see don't change.
 
+The chart ships no default credentials. Set `secret` (or `credentials.existingSecret`), `tenant.password` while the local login is enabled, `database.cron_jobs.password` while `database.backup_enabled` is true, and `zitadel_database.psql_postgres_password` while `zitadel_database.backup_enabled` is true; rendering fails with a message when one of them is missing. Releases that relied on the defaults of earlier chart versions must now set the same values explicitly: changing `secret` logs every user out and makes data encrypted with the old value unreadable.
+
 Other secret variables, such as `RABBITMQ_URL` or `HOOKSURL_*` URLs with tokens, can go in `credentials.env` instead of `api.customization`:
 
 ```yaml
@@ -308,7 +310,7 @@ backoffice:
 | tenant.env | string | `"prod"` |  |
 | tenant.firstName | string | `"sample"` |  |
 | tenant.lastName | string | `"tenant"` |  |
-| tenant.password | string | `"84b60b91-628b-42e1-adf2-00c12482f27e"` |  |
+| tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"`). Required in that case. |
 | tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
 | tenant.site.title | string | `"Demo frontend"` |  |
 | tenant.site.titleSuffix | string | `"Demo frontend"` |  |
@@ -333,7 +335,7 @@ backoffice:
 | customTier.minReplicas | int | `nil` | Replicas of api, backoffice, ws and the sample frontend (required for the custom tier). |
 | customTier.maxReplicas | int | `nil` | api, backoffice and ws autoscale up to this many replicas when it is higher than `minReplicas`; when they are equal the replica count is fixed (required for the custom tier). |
 | customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
-| secret | string | `"cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae"` |  |
+| secret | string | `""` | PAYLOAD_SECRET of api and backoffice (sessions and encryption keys). Required unless `credentials.existingSecret` is set. Use a long random value, e.g. `openssl rand -hex 32`. |
 | sendgridApiKey | string | `""` |  |
 | credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (PAYLOAD_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
 | credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold PAYLOAD_SECRET and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
@@ -349,7 +351,7 @@ backoffice:
 | database.additionalOptions.ws | string | `"readPreference=secondary"` |  |
 | database.backup_enabled | bool | `true` |  |
 | database.cron_jobs.username | string | `"backup"` |  |
-| database.cron_jobs.password | string | `"backup123456"` |  |
+| database.cron_jobs.password | string | `""` | Password of the backup database user. Required when `database.backup_enabled` is true. |
 | database.cron_jobs.configmap_scripts | string | `"mzinga-db-jobs-scripts"` |  |
 | database.cron_jobs.secret | string | `"mzinga-db-jobs-secret"` |  |
 | database.cron_jobs.azure_storage.account | string | `""` |  |
@@ -527,7 +529,7 @@ backoffice:
 | zitadel_database.psql_host | string | `"postgresql-hl.zitadel"` |  |
 | zitadel_database.psql_port | string | `"5432"` |  |
 | zitadel_database.psql_postgres_user | string | `"postgres"` |  |
-| zitadel_database.psql_postgres_password | string | `"postgres"` |  |
+| zitadel_database.psql_postgres_password | string | `""` | Required when `zitadel_database.backup_enabled` is true. |
 | zitadel_database.debug | bool | `true` |  |
 | zitadel_database.tolerations | list | `[]` |  |
 | telemetry.tempo_service_name | string | `"tempo.monitoring"` |  |

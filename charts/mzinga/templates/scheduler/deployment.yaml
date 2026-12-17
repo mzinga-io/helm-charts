@@ -52,7 +52,7 @@ spec:
             # The loop writes: read from the primary.
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
-            - name: PAYLOAD_PUBLIC_SERVER_URL
+            - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ .Values.api.publicURL }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.api.otel_console_exporter | quote }}

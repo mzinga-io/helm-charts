@@ -9,7 +9,7 @@ tenant:
   firstName: "sample"
   lastName: "tenant"
   # -- Password of the first admin user, created by the first-user hook when the local login is enabled
-  # (`backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"`). Required in that case.
+  # (`DISABLE_LOCAL_STRATEGY` "0" in `backoffice.customization`, either spelling). Required in that case.
   password: ""
   # -- `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and
   # the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings.
@@ -57,19 +57,19 @@ customTier:
   maxReplicas: null
   # -- Database backup frequency: `daily`, `weekly` or `monthly`.
   backupFrequency: daily
-# -- PAYLOAD_SECRET of api and backoffice (sessions and encryption keys). Required unless
+# -- MZINGA_SECRET of api and backoffice (sessions and encryption keys). Required unless
 # `credentials.existingSecret` is set. Use a long random value, e.g. `openssl rand -hex 32`.
 secret: ""
 sendgridApiKey: ""
 # -- Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates
-# `<common.name>-credentials` with `secret` (PAYLOAD_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`.
+# `<common.name>-credentials` with `secret` (MZINGA_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`.
 credentials:
   # -- Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets).
-  # It must hold PAYLOAD_SECRET and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored.
+  # It must hold MZINGA_SECRET (or PAYLOAD_SECRET) and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored.
   # Pods don't restart when it changes: restart them after a rotation.
   existingSecret: ""
   # -- Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens.
-  # Not for PAYLOAD_PUBLIC_* variables, which end up in the admin bundle.
+  # Not for PAYLOAD_PUBLIC_* or MZINGA_PUBLIC_* variables, which end up in the admin bundle.
   env: {}
 publicServerURL: https://admin-demo.mzinga.io
 database:
@@ -408,6 +408,7 @@ sync:
     consoleExporter: "1"
     logLevel: debug
   mzinga:
+    # -- API client key of the sync service (Admin > API clients). Required with `sync.enabled`, unless `sync.existingSecret` is set.
     apiKey: ""
   repository:
     baseUrl: https://dev.azure.com/newesis/Code%20Name%20MZinga

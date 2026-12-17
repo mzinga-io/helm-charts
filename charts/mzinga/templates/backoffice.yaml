@@ -52,9 +52,9 @@ spec:
           env:
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
-            - name: PAYLOAD_PUBLIC_SERVER_URL
+            - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ .Values.backoffice.publicURL | default .Values.publicServerURL }}
-            - name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
+            - name: MZINGA_PUBLIC_COOKIE_DOMAIN
               value: {{ include "mzinga.hostname" (dict "key" "backoffice" "context" $) }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.backoffice.otel_console_exporter | quote }}

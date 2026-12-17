@@ -454,8 +454,8 @@ File storage (see .Values.storage). Shared by the api and backoffice deployments
 {{- if regexMatch "SECRET|ACCESS_KEY_ID|ACCOUNT_KEY|CONNECTION_STRING|CREDENTIALS|PASSWORD|TOKEN" $key -}}
 {{- fail (printf "storage.config.%s looks like a credential: put it in the Secret named by storage.secretRef" $key) -}}
 {{- end -}}
-{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (eq $key "STORAGE_PROVIDER") -}}
-{{- fail (printf "storage.config.%s is not allowed: use storage.provider, and never PAYLOAD_PUBLIC_ keys" $key) -}}
+{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (hasPrefix "MZINGA_PUBLIC_" $key) (eq $key "STORAGE_PROVIDER") -}}
+{{- fail (printf "storage.config.%s is not allowed: use storage.provider, and never PAYLOAD_PUBLIC_ or MZINGA_PUBLIC_ keys" $key) -}}
 {{- end -}}
 {{- end -}}
 {{- end }}
@@ -522,10 +522,10 @@ load with envFrom, chart-managed unless credentials.existingSecret is set.
 
 {{- define "mzinga.credentials.validate" -}}
 {{- range $key, $_ := .Values.credentials.env -}}
-{{- if hasPrefix "PAYLOAD_PUBLIC_" $key -}}
-{{- fail (printf "credentials.env.%s: PAYLOAD_PUBLIC_ variables are built into the admin bundle and are never secret; use api.customization and backoffice.customization" $key) -}}
+{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (hasPrefix "MZINGA_PUBLIC_" $key) -}}
+{{- fail (printf "credentials.env.%s: PAYLOAD_PUBLIC_ and MZINGA_PUBLIC_ variables are built into the admin bundle and are never secret; use api.customization and backoffice.customization" $key) -}}
 {{- end -}}
-{{- if or (eq $key "PAYLOAD_SECRET") (eq $key "SENDGRID_API_KEY") -}}
+{{- if has $key (list "MZINGA_SECRET" "PAYLOAD_SECRET" "SENDGRID_API_KEY") -}}
 {{- fail (printf "credentials.env.%s: use the `secret` and `sendgridApiKey` values" $key) -}}
 {{- end -}}
 {{- end -}}
@@ -597,4 +597,16 @@ Scheduled tasks loop (ST1). "workload" is "app" (api and backoffice) or
 {{- if not (has $mode (list "app" "dedicated" "off")) -}}
   {{- fail (printf "scheduler.mode must be app, dedicated or off, got %q" $mode) -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+"1" when the backoffice turns off email and password login. Same precedence
+as Mzinga: MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY, when set, wins over
+PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY.
+*/}}
+{{- define "mzinga.localStrategy.disabled" -}}
+{{- $c := .Values.backoffice.customization | default dict -}}
+{{- $v := index $c "MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY" | default "" | toString -}}
+{{- if eq $v "" -}}{{- $v = index $c "PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY" | default "" | toString -}}{{- end -}}
+{{- $v -}}
 {{- end }}

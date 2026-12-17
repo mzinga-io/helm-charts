@@ -10,4 +10,4 @@ data:
   ENV: {{ .Values.tenant.env }}
   OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.telemetry.exporter_otlp_endpoint }}
   GRAPHQL_DISABLE_PLAYGROUND_IN_PRODUCTION: {{ .Values.graphql_disable_displayground_in_production | quote }}
-  PAYLOAD_PUBLIC_ZITADEL_COOKIE_NAME: {{ .Values.tenant.name }}_idp_token
+  MZINGA_PUBLIC_OIDC_COOKIE_NAME: {{ .Values.tenant.name }}_idp_token

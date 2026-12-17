@@ -182,7 +182,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
+            name: MZINGA_PUBLIC_COOKIE_DOMAIN
             value: api.demo.example.com
         documentSelector:
           path: kind

@@ -1,0 +1,20 @@
+{{- $legacyRoles := list "PAYLOAD_PUBLIC_ADDITIONAL_ROLES" "PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES" "PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES" "PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES" -}}
+{{- $stillSet := list -}}
+{{- range $workload := list "api" "backoffice" -}}
+{{- $customization := (index $.Values $workload).customization | default dict -}}
+{{- range $key := $legacyRoles -}}
+{{- if index $customization $key -}}
+{{- $stillSet = append $stillSet (printf "%s.customization.%s" $workload $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+Mzinga {{ .Chart.AppVersion }} is deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+{{- if $stillSet }}
+
+WARNING: these role variables are no longer read by mzinga-apps 1.0:
+{{- range $stillSet }}
+  - {{ . }}
+{{- end }}
+At its first start, apps 1.0 copies them into Admin > Roles (logged as [MIGRATIONS] roles-from-environment).
+Once that has run, remove them from your values.
+{{- end }}

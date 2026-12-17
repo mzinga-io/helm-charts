@@ -8,6 +8,16 @@
 {{- end -}}
 {{- end -}}
 {{- end -}}
+{{- $zitadel := list -}}
+{{- range $workload := list "api" "backoffice" -}}
+{{- range $key, $value := ((index $.Values $workload).customization | default dict) -}}
+{{- if and (hasPrefix "PAYLOAD_PUBLIC_ZITADEL_" $key) $value -}}
+{{- $zitadel = append $zitadel (printf "%s.customization.%s: use MZINGA_PUBLIC_OIDC_%s" $workload $key (trimPrefix "PAYLOAD_PUBLIC_ZITADEL_" $key)) -}}
+{{- else if and (eq $key "PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN") $value -}}
+{{- $zitadel = append $zitadel (printf "%s.customization.%s: use MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN" $workload $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 Mzinga {{ .Chart.AppVersion }} is deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
 {{- if $stillSet }}
 
@@ -17,4 +27,13 @@ WARNING: these role variables are no longer read by mzinga-apps 1.0:
 {{- end }}
 At its first start, apps 1.0 copies them into Admin > Roles (logged as [MIGRATIONS] roles-from-environment).
 Once that has run, remove them from your values.
+{{- end }}
+{{- if $zitadel }}
+
+NOTICE: the Zitadel variable names are deprecated (they work until Mzinga 3.0):
+{{- range $zitadel }}
+  - {{ . }}
+{{- end }}
+With Zitadel, also set OIDC_PROVIDER: zitadel when you rename them: without it, the new names
+select the generic provider (no roles from Zitadel metadata, and a different default scope).
 {{- end }}

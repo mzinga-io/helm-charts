@@ -63,7 +63,7 @@ storage:
 
 ## Credentials
 
-api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`PAYLOAD_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`). Existing values keep working; the variables the pods see don't change.
+api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`MZINGA_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`).
 
 The chart ships no default credentials. Set `secret` (or `credentials.existingSecret`), `tenant.password` while the local login is enabled, `database.cron_jobs.password` while `database.backup_enabled` is true, and `zitadel_database.psql_postgres_password` while `zitadel_database.backup_enabled` is true; rendering fails with a message when one of them is missing. Releases that relied on the defaults of earlier chart versions must now set the same values explicitly: changing `secret` logs every user out and makes data encrypted with the old value unreadable.
 
@@ -75,7 +75,7 @@ credentials:
     RABBITMQ_URL: amqp://[USER]:[PASSWORD]@rabbitmq.example:5672
 ```
 
-To manage the Secret outside the chart (External Secrets, Sealed Secrets, a CSI driver), create it with `PAYLOAD_SECRET`, `SENDGRID_API_KEY` and any other variables, and set:
+To manage the Secret outside the chart (External Secrets, Sealed Secrets, a CSI driver), create it with `MZINGA_SECRET` (or the 0.x name `PAYLOAD_SECRET`), `SENDGRID_API_KEY` and any other variables, and set:
 
 ```yaml
 credentials:
@@ -106,7 +106,7 @@ events:
   secretRef: example-events-secrets
 ```
 
-The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `PAYLOAD_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
+The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `MZINGA_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
 
 ```bash
 kubectl create secret generic example-events-secrets \
@@ -159,6 +159,9 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
 - The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 1.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
 - User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
+- Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins.
+- SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
+- The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
 
 ### Upgrading from earlier chart versions
 
@@ -247,49 +250,50 @@ Applications authenticate as API clients (Admin > API clients) and send `Authori
 
 User API keys are off in mzinga-apps 1.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `PAYLOAD_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
 
-## Single sign-on (Zitadel or another OIDC provider)
+## Single sign-on (Zitadel, Keycloak or another OIDC provider)
 
-SSO is off by default. The login is standard OIDC (authorization code with PKCE, then the userinfo endpoint), so Zitadel, Keycloak and other providers work. The variable names say `ZITADEL` for historical reasons.
+SSO is off by default. The login is standard OIDC (authorization code with PKCE), through `@mzinga/plugin-oidc`; see its README for every setting.
 
-In the provider, create an application of type **User Agent** (PKCE, no client secret), with the authorization code grant and this redirect URI registered: `https://<backoffice hostname>/oauth/zitadel/callback`. Any path works, as long as it matches `PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI`.
+In the provider, create a public application (PKCE, no client secret) with the authorization code grant and a redirect URI on the backoffice hostname, for example `https://<backoffice hostname>/oauth/oidc/callback`. Any path works, as long as it matches `MZINGA_PUBLIC_OIDC_REDIRECT_URI`.
 
 | Key | Description |
 |---|---|
-| `PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN` | `"true"` to enable SSO. |
-| `PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID` | Client ID of the provider application. |
-| `PAYLOAD_PUBLIC_ZITADEL_ORGANIZATION_ID` | Zitadel organization ID, added to the scope as `urn:zitadel:iam:org:id:<id>`. Leave empty for other providers. |
-| `PAYLOAD_PUBLIC_ZITADEL_AUTHORIZE_ENDPOINT` | e.g. `https://<zitadel domain>/oauth/v2/authorize`. |
-| `PAYLOAD_PUBLIC_ZITADEL_TOKEN_ENDPOINT` | e.g. `https://<zitadel domain>/oauth/v2/token`. |
-| `PAYLOAD_PUBLIC_ZITADEL_USER_INFO` | e.g. `https://<zitadel domain>/oidc/v1/userinfo`. Required when SSO is enabled: without it, password logins stop working too. |
-| `PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI` | The redirect URI registered in the provider, on the backoffice hostname. |
-| `PAYLOAD_PUBLIC_OIDC_SCOPE` | Optional. Default `openid email profile urn:zitadel:iam:user:metadata`; for other providers e.g. `openid email profile`. |
-| `PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"`. |
+| `MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN` | `"true"` to enable SSO. |
+| `OIDC_PROVIDER` | Preset: `generic` (default), `zitadel` or `keycloak`. It sets the default scope and where roles come from. |
+| `MZINGA_PUBLIC_OIDC_ISSUER` | Issuer URL. The endpoints are discovered from `<issuer>/.well-known/openid-configuration` unless set below. |
+| `MZINGA_PUBLIC_OIDC_CLIENT_ID` | Client ID of the provider application. |
+| `MZINGA_PUBLIC_OIDC_REDIRECT_URI` | The redirect URI registered in the provider. |
+| `MZINGA_PUBLIC_OIDC_AUTHORIZE_ENDPOINT`, `MZINGA_PUBLIC_OIDC_TOKEN_ENDPOINT`, `MZINGA_PUBLIC_OIDC_USER_INFO` | Optional: explicit endpoints instead of discovery. |
+| `MZINGA_PUBLIC_OIDC_SCOPE` | Optional. Default `openid email profile`, plus `urn:zitadel:iam:user:metadata` with the Zitadel preset. |
+| `MZINGA_PUBLIC_OIDC_ORGANIZATION_ID` | Zitadel only: adds the organization scope to the login. |
+| `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"` (`PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` in the chart defaults; either name works, `MZINGA_` wins). |
 
-The chart already sets the SSO cookie name (`<tenant>_idp_token`) and the cookie domain.
+The chart sets the SSO cookie name (`MZINGA_PUBLIC_OIDC_COOKIE_NAME`, `<tenant>_idp_token`) and the cookie domain.
+
+**Old names.** The 0.x names `PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN` and `PAYLOAD_PUBLIC_ZITADEL_*` still work until Mzinga 3.0, with a warning in the logs, and `helm upgrade` lists them. Deployments that use them get the `zitadel` preset; when you rename them to the OIDC names, set `OIDC_PROVIDER: zitadel` to keep it.
 
 **Users.** On the first login the user is created with the `public` role, unless the provider supplies roles. An existing user with the same email is linked only if the provider reports the email as verified.
 
-**Roles from the provider** (server-side variables, mzinga-apps 0.15.1 or later):
+**Roles from the provider** (server-side variables):
 
 | Key | Description | Default |
 |---|---|---|
-| `OIDC_ROLES_SOURCE` | `zitadel-metadata`: the Zitadel user metadata key `roles` (`admin,editor` or `["admin","editor"]`). `claim`: the userinfo claim named by `OIDC_ROLES_CLAIM`. | `zitadel-metadata` |
-| `OIDC_ROLES_CLAIM` | Claim path for the `claim` source: `urn:zitadel:iam:org:project:roles` for Zitadel project roles (enable "Assert Roles on Authentication" on the project), `realm_access.roles` for Keycloak realm roles, `groups`, ... | none |
+| `OIDC_ROLES_SOURCE` | `zitadel-metadata`: the Zitadel user metadata key `roles` (`admin,editor` or `["admin","editor"]`). `claim`: the userinfo claim named by `OIDC_ROLES_CLAIM`. | `zitadel-metadata` with the Zitadel preset, otherwise `claim` |
+| `OIDC_ROLES_CLAIM` | Claim path for the `claim` source: `urn:zitadel:iam:org:project:roles` for Zitadel project roles (enable "Assert Roles on Authentication" on the project), `realm_access.roles` for Keycloak realm roles (the Keycloak preset's default), `groups`, ... | none |
 | `OIDC_ROLES_MAPPING` | JSON object mapping provider roles to Mzinga roles, e.g. `{"cms-editors":"editor","cms-admins":"admin"}`. Unmapped roles pass through; unknown roles are dropped. | none |
 | `OIDC_MISSING_ROLES_POLICY` | When the provider supplies no known role: `keep` leaves the user's roles unchanged, `default` resets them to `public` (use it when roles are managed only in the provider). | `keep` |
 
-With an SSO session, the user's profile and roles are read from the provider on every request, so changes in the provider apply right away. API keys don't go through the provider: disable a user's key in Mzinga when you remove the user from the provider.
+With the generic preset and no `OIDC_ROLES_*` settings, no roles are read and users keep the roles they have. With an SSO session, the user's profile and roles are read from the provider on every request, so changes in the provider apply right away.
 
 ```yaml
 api:
   customization: &sso
-    PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN: "true"
-    PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID: "[CLIENT_ID]"
-    PAYLOAD_PUBLIC_ZITADEL_ORGANIZATION_ID: "[ORG_ID]"
-    PAYLOAD_PUBLIC_ZITADEL_AUTHORIZE_ENDPOINT: https://zitadel.example.com/oauth/v2/authorize
-    PAYLOAD_PUBLIC_ZITADEL_TOKEN_ENDPOINT: https://zitadel.example.com/oauth/v2/token
-    PAYLOAD_PUBLIC_ZITADEL_USER_INFO: https://zitadel.example.com/oidc/v1/userinfo
-    PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI: https://admin.example.com/oauth/zitadel/callback
+    MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN: "true"
+    OIDC_PROVIDER: zitadel
+    MZINGA_PUBLIC_OIDC_ISSUER: https://zitadel.example.com
+    MZINGA_PUBLIC_OIDC_CLIENT_ID: "[CLIENT_ID]"
+    MZINGA_PUBLIC_OIDC_ORGANIZATION_ID: "[ORG_ID]"
+    MZINGA_PUBLIC_OIDC_REDIRECT_URI: https://admin.example.com/oauth/oidc/callback
     OIDC_ROLES_SOURCE: claim
     OIDC_ROLES_CLAIM: "urn:zitadel:iam:org:project:roles"
     OIDC_ROLES_MAPPING: '{"cms-editors":"editor","cms-admins":"admin"}'

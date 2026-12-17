@@ -404,32 +404,9 @@
         "containerPort": {
             "type": "integer"
         },
-        "copy_files_hook": {
-            "type": "object",
-            "properties": {
-                "azuredevops_pat": {
-                    "type": "string"
-                },
-                "debug": {
-                    "type": "boolean"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "tolerations": {
-                    "type": "array"
-                }
-            }
-        },
         "cron_jobs": {
             "type": "object",
             "properties": {
-                "extensibility": {
-                    "type": "string"
-                },
                 "scheduler": {
                     "type": "string"
                 },

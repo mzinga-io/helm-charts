@@ -69,7 +69,6 @@ credentials:
   env: {}
 publicServerURL: https://admin-demo.mzinga.io
 cron_jobs:
-  extensibility: ce-enabler
   scheduler: time-based-executions
   ## Additional tolerations for all mzinga cronjobs
   ##
@@ -119,16 +118,6 @@ pvc_sync_hook:
   ##
   tolerations: []
 
-copy_files_hook:
-  ## Enable copy_files Hook
-  ##
-  enabled: false
-  name: mzinga-copy-files
-  debug: false
-  azuredevops_pat: ""
-  ## Additional tolerations for copy files hook job
-  ##
-  tolerations: []
 scheduler:
   name: mzinga-scheduler
   debug: true

@@ -162,7 +162,7 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 
 - The custom entity file pipeline is removed: the `ce-enabler` CronJob, the `copy_files_hook` Jobs, their scripts, and the `<tenant>-sa` ServiceAccount with its Role on Deployments. Helm deletes them on upgrade. A release that still sets `copy_files_hook.enabled: true` fails with a message; delete the key. `cron_jobs.extensibility` is ignored and can be deleted.
 - The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 1.0 imports the definition files it finds there into the database, once.
-- The scheduler CronJob takes its tolerations from `cron_jobs.tolerations` (it used `copy_files_hook.tolerations`).
+- The `time-based-executions` CronJob, its script and Secret are removed, with `cron_jobs` and `api.api_key`: scheduled tasks are fired by Mzinga itself (see [Scheduled tasks](#scheduled-tasks)). `scheduler.debug` is ignored.
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
 
 ### Upgrading from earlier chart versions
@@ -171,6 +171,16 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - All pods restart once, because of the new topology spread constraints and annotations.
 - On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.
 - Pods no longer restart on upgrades that change nothing. Images with mutable tags (an empty `tag` means `latest`) aren't pulled again unless you set `rolloutOnEveryUpgrade: true` or pin the tags.
+
+## Scheduled tasks
+
+Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron schedule, from a loop inside the server; see "Scheduled tasks" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#scheduled-tasks). `scheduler.mode` selects where the loop runs:
+
+- `app` (default): in the api and backoffice pods. Every pod checks for due tasks, and each slot still fires once.
+- `dedicated`: in a separate Deployment (`scheduler.name`, the api image, no Service), with the loop turned off in api and backoffice. Use it to keep the work away from request-serving pods.
+- `off`: nowhere; no scheduled task fires.
+
+`scheduler.intervalMs` sets how often the loop looks for due tasks (default 60 seconds).
 
 ## Exposure
 
@@ -350,8 +360,6 @@ backoffice:
 | credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold PAYLOAD_SECRET and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
 | credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* variables, which end up in the admin bundle. |
 | publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
-| cron_jobs.scheduler | string | `"time-based-executions"` |  |
-| cron_jobs.tolerations | list | `[]` |  |
 | database.secretRef | string | `"mzinga-users-creds"` |  |
 | database.serviceURI | string | `"mongodb-psmdb-db-newesis.mongodb.svc.cluster.local"` |  |
 | database.additionalOptions.api | string | `"readPreference=secondary"` |  |
@@ -377,8 +385,19 @@ backoffice:
 | pvc_sync_hook.debug | bool | `false` |  |
 | pvc_sync_hook.enabled | bool | `false` |  |
 | pvc_sync_hook.tolerations | list | `[]` |  |
+| scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
 | scheduler.name | string | `"mzinga-scheduler"` |  |
-| scheduler.debug | bool | `true` |  |
+| scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |
+| scheduler.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability. |
+| scheduler.image.repository | string | `""` | Image of the dedicated Deployment. Empty fields use `api.image`. |
+| scheduler.image.tag | string | `""` |  |
+| scheduler.image.registry | string | `""` |  |
+| scheduler.resources.requests.memory | string | `"250Mi"` |  |
+| scheduler.resources.requests.cpu | float | `0.1` |  |
+| scheduler.resources.limits.memory | string | `"500Mi"` |  |
+| scheduler.resources.limits.cpu | float | `0.5` |  |
+| scheduler.tolerations | list | `[]` |  |
+| scheduler.affinity | object | `{}` |  |
 | common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
 | backoffice.name | string | `"mzinga-bo"` |  |
 | backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
@@ -414,7 +433,6 @@ backoffice:
 | api.image | object | `{"registry":"newesissrl.azurecr.io","repository":"mzinga/payload/gh/api","tag":""}` | Image specification for MZinga api. |
 | api.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
 | api.publicURL | string | `""` |  |
-| api.api_key | string | `""` |  |
 | api.tolerations | list | `[]` |  |
 | api.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating api ingress resource. |
 | api.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |

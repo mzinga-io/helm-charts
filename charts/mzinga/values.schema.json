@@ -9,9 +9,6 @@
                     "description": "Affinities for MZinga api service",
                     "type": "object"
                 },
-                "api_key": {
-                    "type": "string"
-                },
                 "customization": {
                     "type": "object",
                     "properties": {
@@ -404,17 +401,6 @@
         "containerPort": {
             "type": "integer"
         },
-        "cron_jobs": {
-            "type": "object",
-            "properties": {
-                "scheduler": {
-                    "type": "string"
-                },
-                "tolerations": {
-                    "type": "array"
-                }
-            }
-        },
         "database": {
             "type": "object",
             "properties": {
@@ -703,11 +689,50 @@
         "scheduler": {
             "type": "object",
             "properties": {
-                "debug": {
-                    "type": "boolean"
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "app",
+                        "dedicated",
+                        "off"
+                    ]
                 },
                 "name": {
                     "type": "string"
+                },
+                "intervalMs": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1000
+                },
+                "replicas": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "image": {
+                    "type": "object",
+                    "properties": {
+                        "repository": {
+                            "type": "string"
+                        },
+                        "tag": {
+                            "type": "string"
+                        },
+                        "registry": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "resources": {
+                    "type": "object"
+                },
+                "tolerations": {
+                    "type": "array"
+                },
+                "affinity": {
+                    "type": "object"
                 }
             }
         },

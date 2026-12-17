@@ -1,3 +1,4 @@
 {{- /* Renders nothing; fails the release on invalid settings. */}}
 {{- include "mzinga.tier.validate" . }}
 {{- include "mzinga.exposure.validate" . }}
+{{- include "mzinga.removed.validate" . }}

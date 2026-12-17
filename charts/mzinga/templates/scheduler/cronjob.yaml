@@ -28,7 +28,7 @@ spec:
                 name: {{ .Values.cron_jobs.scheduler }}-script
                 defaultMode: 484
           restartPolicy: Never
-          {{-  with concat .Values.copy_files_hook.tolerations .Values.tolerations }}
+          {{-  with concat .Values.cron_jobs.tolerations .Values.tolerations }}
           tolerations:
           {{- toYaml . | nindent 10 }}
           {{- end }}

@@ -30,8 +30,8 @@
         "helm-values"
       ],
       "matchPackageNames": [
-        "newesissrl.azurecr.io/mzinga/payload/gh/api",
-        "newesissrl.azurecr.io/mzinga/payload/gh/backoffice"
+        "ghcr.io/mzinga-io/mzinga-api",
+        "ghcr.io/mzinga-io/mzinga-backoffice"
       ],
       "enabled": false
     }

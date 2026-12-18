@@ -24,7 +24,7 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: ^newesissrl\.azurecr\.io/mzinga/payload/gh/(api|backoffice):9\.8\.7$
+          pattern: ^ghcr\.io/mzinga-io/mzinga-(api|backoffice):9\.8\.7$
       - equal:
           path: metadata.labels["tags.datadoghq.com/version"]
           value: "9.8.7"
@@ -42,7 +42,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: newesissrl.azurecr.io/mzinga/payload/gh/api:1.2.3
+          value: ghcr.io/mzinga-io/mzinga-api:1.2.3
       - equal:
           path: spec.template.metadata.labels["tags.datadoghq.com/version"]
           value: "1.2.3"
@@ -57,10 +57,28 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: newesissrl.azurecr.io/mzinga/payload/gh/backoffice:1.2.4
+          value: ghcr.io/mzinga-io/mzinga-backoffice:1.2.4
       - equal:
           path: metadata.labels["tags.datadoghq.com/version"]
           value: "1.2.4"
+
+  - it: should still pull api and backoffice from the legacy registry when set
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    set:
+      api.image.registry: newesissrl.azurecr.io
+      api.image.repository: mzinga/payload/gh/api
+      backoffice.image.registry: newesissrl.azurecr.io
+      backoffice.image.repository: mzinga/payload/gh/backoffice
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: ^newesissrl\.azurecr\.io/mzinga/payload/gh/(api|backoffice):9\.8\.7$
 
   - it: should keep ws on latest (not the chart appVersion) and label it as ws
     template: templates/ws.yaml

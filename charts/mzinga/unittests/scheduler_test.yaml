@@ -81,7 +81,7 @@ tests:
         template: templates/scheduler/deployment.yaml
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^newesissrl\.azurecr\.io/mzinga/payload/gh/api:'
+          pattern: '^ghcr\.io/mzinga-io/mzinga-api:'
         template: templates/scheduler/deployment.yaml
 
   - it: turns the loop off everywhere

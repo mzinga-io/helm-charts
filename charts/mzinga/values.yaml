@@ -151,11 +151,13 @@ backoffice:
   # -- Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
   hostname: ""
   replicas: 1
+  # -- Image of the backoffice. The official images are on the GitHub container registry; the same tags are on the
+  # legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/backoffice`) until it is retired.
   image:
-    repository: mzinga/payload/gh/backoffice
+    repository: mzinga-io/mzinga-backoffice
     # -- Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships).
     tag: ""
-    registry: newesissrl.azurecr.io
+    registry: ghcr.io
   publicURL: ""
   tolerations: []
   ingress:
@@ -208,12 +210,13 @@ api:
   # -- Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
   hostname: ""
   replicas: 1
-  # -- Image specification for MZinga api.
+  # -- Image of the API. The official images are on the GitHub container registry; the same tags are on the
+  # legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/api`) until it is retired.
   image:
-    repository: mzinga/payload/gh/api
+    repository: mzinga-io/mzinga-api
     # -- Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships).
     tag: ""
-    registry: newesissrl.azurecr.io
+    registry: ghcr.io
   publicURL: ""
   tolerations: []
   ingress:

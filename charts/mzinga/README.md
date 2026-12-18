@@ -376,26 +376,17 @@ backoffice:
 | pvc_sync_hook.debug | bool | `false` |  |
 | pvc_sync_hook.enabled | bool | `false` |  |
 | pvc_sync_hook.tolerations | list | `[]` |  |
+| scheduler | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"intervalMs":null,"mode":"app","name":"mzinga-scheduler","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule. |
 | scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
-| scheduler.name | string | `"mzinga-scheduler"` |  |
 | scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |
 | scheduler.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability. |
-| scheduler.image.repository | string | `""` | Image of the dedicated Deployment. Empty fields use `api.image`. |
-| scheduler.image.tag | string | `""` |  |
-| scheduler.image.registry | string | `""` |  |
-| scheduler.resources.requests.memory | string | `"250Mi"` |  |
-| scheduler.resources.requests.cpu | float | `0.1` |  |
-| scheduler.resources.limits.memory | string | `"500Mi"` |  |
-| scheduler.resources.limits.cpu | float | `0.5` |  |
-| scheduler.tolerations | list | `[]` |  |
-| scheduler.affinity | object | `{}` |  |
+| scheduler.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
 | common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
 | backoffice.name | string | `"mzinga-bo"` |  |
 | backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | backoffice.replicas | int | `1` |  |
-| backoffice.image.repository | string | `"mzinga/payload/gh/backoffice"` |  |
+| backoffice.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-backoffice","tag":""}` | Image of the backoffice. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/backoffice`) until it is retired. |
 | backoffice.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
-| backoffice.image.registry | string | `"newesissrl.azurecr.io"` |  |
 | backoffice.publicURL | string | `""` |  |
 | backoffice.tolerations | list | `[]` |  |
 | backoffice.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating backoffice ingress resource. |
@@ -420,7 +411,7 @@ backoffice:
 | api.name | string | `"mzinga-api"` |  |
 | api.hostname | string | `""` | Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | api.replicas | int | `1` |  |
-| api.image | object | `{"registry":"newesissrl.azurecr.io","repository":"mzinga/payload/gh/api","tag":""}` | Image specification for MZinga api. |
+| api.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-api","tag":""}` | Image of the API. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/api`) until it is retired. |
 | api.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
 | api.publicURL | string | `""` |  |
 | api.tolerations | list | `[]` |  |

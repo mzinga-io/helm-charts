@@ -156,17 +156,19 @@ nodePool:
 - The custom tier no longer requires `persistence.volumes.custom`.
 - `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
 
-### Upgrading to chart 1.0
+### Upgrading to chart 2.0
 
-Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the database. Definitions are created and changed through the admin UI or the API; plain collections apply without a restart, and auth or upload collections show a restart prompt (or take `restart=true` on the API).
+Mzinga 2.0 releases core, apps and this chart together as 2.0.0 (there is no chart or apps 1.0; the `1.0.0-alpha.N` and `1.0.0-beta.N` apps images were prereleases of 2.0.0).
+
+Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the database. Definitions are created and changed through the admin UI or the API; plain collections apply without a restart, and auth or upload collections show a restart prompt (or take `restart=true` on the API).
 
 - The custom entity file pipeline is removed: the `ce-enabler` CronJob, the `copy_files_hook` Jobs, their scripts, and the `<tenant>-sa` ServiceAccount with its Role on Deployments. Helm deletes them on upgrade. A release that still sets `copy_files_hook.enabled: true` fails with a message; delete the key. `cron_jobs.extensibility` is ignored and can be deleted.
-- The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 1.0 imports the definition files it finds there into the database, once.
+- The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 2.0 imports the definition files it finds there into the database, once.
 - The `time-based-executions` CronJob, its script and Secret are removed, with `cron_jobs` and `api.api_key`: scheduled tasks are fired by Mzinga itself (see [Scheduled tasks](#scheduled-tasks)). `scheduler.debug` is ignored.
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
-- The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 1.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
+- The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 2.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
 - User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
-- Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins (`helm upgrade` warns when they differ).
+- Chart 2.0 needs mzinga-apps 2.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins (`helm upgrade` warns when they differ).
 - SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
 - Each deployment serves only its part (`MZINGA_MODE`, see [Real-time](#real-time)): the api host serves REST and GraphQL only; the admin UI, `/api/admin` and the management API (`/api/management/v1`) are on the backoffice host. Point management clients (Terraform provider, operator, scripts) at the backoffice URL.
 - `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.api` and `.ws` default to `readPreference=secondaryPreferred&readConcernLevel=majority` (was `readPreference=secondary`). Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`).
@@ -283,13 +285,13 @@ Requires mzinga-apps 0.15.0 or later.
 
 Custom roles and their capabilities (open the backoffice, write content, read the audit log) are managed in Admin > Roles. Only admins can change a user's roles.
 
-The 0.x variables `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES`, `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES`, `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` are no longer read by mzinga-apps 1.0. At its first start, apps 1.0 copies their values into Admin > Roles. Keep them in `api.customization` and `backoffice.customization` for that first upgrade (either pod may run the copy), then remove them; `helm upgrade` prints a reminder while they're set.
+The 0.x variables `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES`, `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES`, `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` are no longer read by mzinga-apps 2.0. At its first start, apps 2.0 copies their values into Admin > Roles. Keep them in `api.customization` and `backoffice.customization` for that first upgrade (either pod may run the copy), then remove them; `helm upgrade` prints a reminder while they're set.
 
 ### API clients
 
 Applications authenticate as API clients (Admin > API clients) and send `Authorization: api-clients API-Key <key>`. Each client has its own roles and a key shown once.
 
-User API keys are off in mzinga-apps 1.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `MZINGA_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
+User API keys are off in mzinga-apps 2.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `MZINGA_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
 
 ## Single sign-on (Zitadel, Keycloak or another OIDC provider)
 

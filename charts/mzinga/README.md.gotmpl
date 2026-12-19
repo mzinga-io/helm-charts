@@ -161,6 +161,8 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
 - Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins.
 - SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
+- Each deployment serves only its part (`MZINGA_MODE`, see [Real-time](#real-time)): the api host serves REST and GraphQL only; the admin UI, `/api/admin` and the management API (`/api/management/v1`) are on the backoffice host. Point management clients (Terraform provider, operator, scripts) at the backoffice URL.
+- `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.api` and `.ws` default to `readPreference=secondaryPreferred&readConcernLevel=majority` (was `readPreference=secondary`). Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`).
 - The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
 
 ### Upgrading from earlier chart versions
@@ -179,6 +181,22 @@ Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron sch
 - `off`: nowhere; no scheduled task fires.
 
 `scheduler.intervalMs` sets how often the loop looks for due tasks (default 60 seconds).
+
+## Real-time
+
+`ws.enabled: true` deploys the real-time service: the api image with `MZINGA_MODE=realtime`, on the `ws` hostname. It serves only WebSockets ([Socket.IO](https://socket.io/docs/v4/)), probes and metrics; see "Deployment modes" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#deployment-modes) for the client protocol.
+
+| Deployment | `MZINGA_MODE` | Serves |
+|---|---|---|
+| backoffice | `backoffice` | admin UI, REST, GraphQL, management API |
+| api | `api` | REST, GraphQL |
+| ws | `realtime` | WebSockets |
+
+- Every change is read back with the client's own credential (token, API key, or the session cookie from one of `ws.allowedOrigins`), so clients get what the API returns to them. Anonymous clients get what anonymous API requests see.
+- `ws.collections` limits what clients may subscribe to (default: any collection the client can read). `ws.defaultCollections` (default `alerts`) subscribes every socket when it connects, for clients that never send `subscribe`.
+- The pods use the api settings (`api.customization`, storage, credentials) plus `ws.customization`.
+- api and ws read from the secondaries with majority read concern (`database.additionalOptions`); the backoffice reads from the primary. ws waits `ws.readDelayMs` (2 s) after each change before reading it, so the secondaries have applied it. A secondary lagging more than that can return the previous version; raise the delay, or set `database.additionalOptions.ws: readPreference=primary` and `ws.readDelayMs: 0`.
+- With more than one replica, Socket.IO's HTTP long-polling needs sticky sessions: the default Ingress annotations set ingress-nginx cookie affinity. With `exposure.type: gateway`, configure session affinity on the Gateway, or have clients use the WebSocket transport only.
 
 ## Exposure
 

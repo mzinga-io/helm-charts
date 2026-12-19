@@ -1182,7 +1182,7 @@
                     "type": "object"
                 },
                 "enabled": {
-                    "description": "Enable WebSocket deployment",
+                    "description": "Enable the real-time (WebSocket) deployment: the api image with MZINGA_MODE=realtime",
                     "type": "boolean"
                 },
                 "image": {
@@ -1197,7 +1197,34 @@
                         "tag": {
                             "type": "string"
                         }
+                    },
+                    "description": "Image. Empty fields use api.image."
+                },
+                "collections": {
+                    "type": "array",
+                    "description": "Collections clients may subscribe to (REALTIME_COLLECTIONS). Empty: any collection the client can read.",
+                    "items": {
+                        "type": "string"
                     }
+                },
+                "defaultCollections": {
+                    "type": "array",
+                    "description": "Collections every socket is subscribed to when it connects (REALTIME_DEFAULT_COLLECTIONS).",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "allowedOrigins": {
+                    "type": "array",
+                    "description": "Origins whose session cookie is accepted when a socket connects (REALTIME_ALLOWED_ORIGINS).",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "readDelayMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Wait after each change before reading it, in milliseconds (REALTIME_READ_DELAY_MS)."
                 },
                 "ingress": {
                     "type": "object",
@@ -1225,6 +1252,12 @@
                                 },
                                 "nginx.ingress.kubernetes.io/proxy-send-timeout": {
                                     "type": "string"
+                                },
+                                "nginx.ingress.kubernetes.io/affinity": {
+                                    "type": "string"
+                                },
+                                "nginx.ingress.kubernetes.io/session-cookie-name": {
+                                    "type": "string"
                                 }
                             }
                         }
@@ -1237,9 +1270,6 @@
                     "type": "string"
                 },
                 "otel_log_level": {
-                    "type": "string"
-                },
-                "publicURL": {
                     "type": "string"
                 },
                 "replicas": {

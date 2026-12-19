@@ -40,3 +40,22 @@ tests:
           path: data.MZINGA_PUBLIC_OIDC_COOKIE_NAME
       - notExists:
           path: data.PAYLOAD_PUBLIC_ZITADEL_COOKIE_NAME
+
+  - it: should leave the backoffice logo and icon to the Mzinga defaults
+    template: templates/backoffice-configMap.yaml
+    asserts:
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_CUSTOM_ICON_SRC
+      - notExists:
+          path: data.MZINGA_PUBLIC_CUSTOM_LOGO_SRC
+
+  - it: should pass a custom logo set in the release values
+    template: templates/backoffice-configMap.yaml
+    set:
+      backoffice.customization.MZINGA_PUBLIC_CUSTOM_LOGO_SRC: https://tenant.example.com/logo.svg
+    asserts:
+      - equal:
+          path: data.MZINGA_PUBLIC_CUSTOM_LOGO_SRC
+          value: https://tenant.example.com/logo.svg

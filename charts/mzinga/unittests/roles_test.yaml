@@ -1,4 +1,4 @@
-suite: test role variables (removed in chart 1.0)
+suite: test role variables (removed in chart 2.0)
 templates:
   - templates/api-configMap.yaml
   - templates/backoffice-configMap.yaml

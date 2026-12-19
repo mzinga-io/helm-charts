@@ -612,8 +612,40 @@ as Mzinga: MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY, when set, wins over
 PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY.
 */}}
 {{- define "mzinga.localStrategy.disabled" -}}
-{{- $c := .Values.backoffice.customization | default dict -}}
+{{- $c := include "mzinga.customization" (dict "workload" "backoffice" "context" .) | fromYaml -}}
 {{- $v := index $c "MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY" | default "" | toString -}}
 {{- if eq $v "" -}}{{- $v = index $c "PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY" | default "" | toString -}}{{- end -}}
 {{- $v -}}
+{{- end }}
+
+{{/*
+The environment in a workload's customization ConfigMap: the release's
+`<workload>.customization`, plus the chart defaults below under their
+MZINGA_ name, each one only when the release sets neither its MZINGA_ nor its
+PAYLOAD_ name. So a release can use either name without the default overriding
+it or conflicting with it. A key set to null is dropped and gets no default.
+*/}}
+{{- define "mzinga.customization.defaults" -}}
+api:
+  PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
+backoffice:
+  PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
+  PUBLIC_DISABLE_LOCAL_STRATEGY: "0"
+{{- end }}
+
+{{- define "mzinga.customization" -}}
+{{- $values := (index .context.Values .workload).customization | default dict -}}
+{{- $defaults := index (include "mzinga.customization.defaults" . | fromYaml) .workload | default dict -}}
+{{- $env := dict -}}
+{{- range $key, $value := $values -}}
+{{- if not (kindIs "invalid" $value) -}}
+{{- $_ := set $env $key $value -}}
+{{- end -}}
+{{- end -}}
+{{- range $name, $value := $defaults -}}
+{{- if not (or (hasKey $values (printf "MZINGA_%s" $name)) (hasKey $values (printf "PAYLOAD_%s" $name))) -}}
+{{- $_ := set $env (printf "MZINGA_%s" $name) $value -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $env -}}
 {{- end }}

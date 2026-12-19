@@ -12,8 +12,17 @@
                 "customization": {
                     "type": "object",
                     "properties": {
+                        "MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
                         "PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS": {
-                            "type": "string"
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         }
                     }
                 },
@@ -203,6 +212,18 @@
                         "MZINGA_PUBLIC_CUSTOM_LOGO_SRC": {
                             "type": "string"
                         },
+                        "MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
                         "PAYLOAD_PUBLIC_CUSTOM_ICON_SRC": {
                             "type": "string"
                         },
@@ -210,10 +231,16 @@
                             "type": "string"
                         },
                         "PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS": {
-                            "type": "string"
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         },
                         "PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY": {
-                            "type": "string"
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         }
                     }
                 },

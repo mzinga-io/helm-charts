@@ -24,5 +24,5 @@ tests:
     template: templates/api-configMap.yaml
     asserts:
       - equal:
-          path: data.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
           value: organizations,projects,environments,assets

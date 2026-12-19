@@ -9,7 +9,7 @@ tenant:
   firstName: "sample"
   lastName: "tenant"
   # -- Password of the first admin user, created by the first-user hook when the local login is enabled
-  # (`DISABLE_LOCAL_STRATEGY` "0" in `backoffice.customization`, either spelling). Required in that case.
+  # (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case.
   password: ""
   # -- `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and
   # the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings.
@@ -187,11 +187,12 @@ backoffice:
     limits:
       memory: 500Mi
       cpu: 1
-  # -- Environment of the backoffice (ConfigMap). The admin UI shows the Mzinga logo and mark; set
-  # `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` to image URLs to replace them.
-  customization:
-    PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
-    PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"
+  # -- Environment of the backoffice (ConfigMap). Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0).
+  # The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` and
+  # `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` when neither name of the variable is set here; set a key to `null`
+  # to leave the variable out. The admin UI shows the Mzinga logo and mark; `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and
+  # `MZINGA_PUBLIC_CUSTOM_ICON_SRC` replace them with image URLs.
+  customization: {}
   otel_log_level: ""
   otel_console_exporter: "1"
   # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.
@@ -246,8 +247,11 @@ api:
     limits:
       memory: 500Mi
       cpu: 1
-  customization:
-    PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
+  # -- Environment of the api (ConfigMap), also used by `ws` and the dedicated scheduler. Use the `MZINGA_` names
+  # (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds
+  # `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` when neither name is set here;
+  # set it to `null` to leave it out.
+  customization: {}
   otel_log_level: ""
   otel_console_exporter: "1"
   # -- HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA.

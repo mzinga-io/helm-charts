@@ -5,4 +5,4 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
 data:
-{{- toYaml .Values.backoffice.customization | nindent 2 }}
+{{- include "mzinga.customization" (dict "workload" "backoffice" "context" $) | nindent 2 }}

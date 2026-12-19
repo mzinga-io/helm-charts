@@ -25,7 +25,7 @@ Kubernetes: `>=1.25.0-0`
 
 By default, api and backoffice keep uploaded files on the tenant persistent volume (`storage.provider: local`). To use S3, Azure Blob Storage or Google Cloud Storage, set `storage.provider`, put non-secret settings in `storage.config`, and put credentials in a Secret named by `storage.secretRef`, or use workload identity. The settings are described in the "File Storage" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#file-storage).
 
-The chart refuses credential-like keys (`*SECRET*`, `*ACCOUNT_KEY*`, `*CONNECTION_STRING*`, `*CREDENTIALS*`, ...) and `PAYLOAD_PUBLIC_*` keys in `storage.config`.
+The chart refuses credential-like keys (`*SECRET*`, `*ACCOUNT_KEY*`, `*CONNECTION_STRING*`, `*CREDENTIALS*`, ...) and `MZINGA_PUBLIC_*` or `PAYLOAD_PUBLIC_*` keys in `storage.config`.
 
 Amazon S3 with IRSA:
 
@@ -166,10 +166,11 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
 - The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 1.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
 - User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
-- Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins.
+- Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins (`helm upgrade` warns when they differ).
 - SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
 - Each deployment serves only its part (`MZINGA_MODE`, see [Real-time](#real-time)): the api host serves REST and GraphQL only; the admin UI, `/api/admin` and the management API (`/api/management/v1`) are on the backoffice host. Point management clients (Terraform provider, operator, scripts) at the backoffice URL.
 - `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.api` and `.ws` default to `readPreference=secondaryPreferred&readConcernLevel=majority` (was `readPreference=secondary`). Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`).
+- `api.customization` and `backoffice.customization` are empty by default. The chart adds its defaults (`MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS`, and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` on the backoffice) only when the release sets neither the `MZINGA_` nor the `PAYLOAD_` name, so a release keeps its values under either name (see [Variable names](#variable-names)).
 - `backoffice.customization` no longer sets placeholder images for the logo and icon: the admin UI shows the Mzinga logo and mark. Releases that set `PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC` or `PAYLOAD_PUBLIC_CUSTOM_ICON_SRC` in their own values keep their images; a release that copied the placeholder URLs can delete them.
 - The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
 
@@ -252,9 +253,22 @@ With `gateway`:
 
 `exposure.publicMetrics` (default `true`) routes `/metrics` (port 8888) through the Ingress or HTTPRoute. Set it to `false` to keep metrics inside the cluster; the Services still expose port 8888 for in-cluster scraping.
 
+## Variable names
+
+Mzinga variables use the `MZINGA_` prefix: `MZINGA_PUBLIC_*` for settings the admin UI also reads, `MZINGA_*` for the others. The 0.x names (`PAYLOAD_PUBLIC_*`, `PAYLOAD_*`) keep working until Mzinga 3.0; when both names of a variable are set, Mzinga uses the `MZINGA_` one, and `helm upgrade` lists the pairs whose values differ.
+
+`api.customization` and `backoffice.customization` are empty by default. When the release sets neither name of a variable, the chart adds its default under the `MZINGA_` name:
+
+| Variable | Workloads | Default |
+|---|---|---|
+| `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS` | api, backoffice | `organizations,projects,environments,assets` |
+| `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY` | backoffice | `"0"` |
+
+A value set under either name replaces the default; an empty string is kept as it is. Set the key to `null` to leave the variable out.
+
 ## Access control
 
-api and backoffice run the same Mzinga server, so set access and SSO variables in **both** `api.customization` and `backoffice.customization`, with the same values. Variables starting with `PAYLOAD_PUBLIC_` are also sent to the browser (`env-config.js`): never put secrets in them. Details are in the "Roles and Access" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#roles-and-access).
+api and backoffice run the same Mzinga server, so set access and SSO variables in **both** `api.customization` and `backoffice.customization`, with the same values. Variables starting with `MZINGA_PUBLIC_` (or the old `PAYLOAD_PUBLIC_`) are also sent to the browser (`env-config.js`): never put secrets in them. Details are in the "Roles and Access" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#roles-and-access).
 
 ### Roles
 
@@ -275,7 +289,7 @@ The 0.x variables `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES`, `PAYLOAD_PUBLIC_CONTENT_WR
 
 Applications authenticate as API clients (Admin > API clients) and send `Authorization: api-clients API-Key <key>`. Each client has its own roles and a key shown once.
 
-User API keys are off in mzinga-apps 1.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `PAYLOAD_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
+User API keys are off in mzinga-apps 1.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `MZINGA_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
 
 ## Single sign-on (Zitadel, Keycloak or another OIDC provider)
 
@@ -293,7 +307,7 @@ In the provider, create a public application (PKCE, no client secret) with the a
 | `MZINGA_PUBLIC_OIDC_AUTHORIZE_ENDPOINT`, `MZINGA_PUBLIC_OIDC_TOKEN_ENDPOINT`, `MZINGA_PUBLIC_OIDC_USER_INFO` | Optional: explicit endpoints instead of discovery. |
 | `MZINGA_PUBLIC_OIDC_SCOPE` | Optional. Default `openid email profile`, plus `urn:zitadel:iam:user:metadata` with the Zitadel preset. |
 | `MZINGA_PUBLIC_OIDC_ORGANIZATION_ID` | Zitadel only: adds the organization scope to the login. |
-| `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"` (`PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` in the chart defaults; either name works, `MZINGA_` wins). |
+| `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"`, added by the chart when neither name is set; the old name `PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` works too, `MZINGA_` wins. |
 
 The chart sets the SSO cookie name (`MZINGA_PUBLIC_OIDC_COOKIE_NAME`, `<tenant>_idp_token`) and the cookie domain.
 
@@ -341,7 +355,7 @@ backoffice:
 | tenant.env | string | `"prod"` |  |
 | tenant.firstName | string | `"sample"` |  |
 | tenant.lastName | string | `"tenant"` |  |
-| tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`DISABLE_LOCAL_STRATEGY` "0" in `backoffice.customization`, either spelling). Required in that case. |
+| tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case. |
 | tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
 | tenant.site.title | string | `"Demo frontend"` |  |
 | tenant.site.titleSuffix | string | `"Demo frontend"` |  |
@@ -420,7 +434,7 @@ backoffice:
 | backoffice.resources.requests.cpu | float | `0.5` |  |
 | backoffice.resources.limits.memory | string | `"500Mi"` |  |
 | backoffice.resources.limits.cpu | int | `1` |  |
-| backoffice.customization | object | `{"PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS":"organizations,projects,environments,assets","PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY":"0"}` | Environment of the backoffice (ConfigMap). The admin UI shows the Mzinga logo and mark; set `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` to image URLs to replace them. |
+| backoffice.customization | object | `{}` | Environment of the backoffice (ConfigMap). Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` when neither name of the variable is set here; set a key to `null` to leave the variable out. The admin UI shows the Mzinga logo and mark; `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` replace them with image URLs. |
 | backoffice.otel_log_level | string | `""` |  |
 | backoffice.otel_console_exporter | string | `"1"` |  |
 | backoffice.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
@@ -443,7 +457,7 @@ backoffice:
 | api.resources.requests.cpu | float | `0.5` |  |
 | api.resources.limits.memory | string | `"500Mi"` |  |
 | api.resources.limits.cpu | int | `1` |  |
-| api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
+| api.customization | object | `{}` | Environment of the api (ConfigMap), also used by `ws` and the dedicated scheduler. Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` when neither name is set here; set it to `null` to leave it out. |
 | api.otel_log_level | string | `""` |  |
 | api.otel_console_exporter | string | `"1"` |  |
 | api.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |

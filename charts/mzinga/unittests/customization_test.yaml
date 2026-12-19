@@ -1,0 +1,100 @@
+suite: customization defaults under either variable name
+templates:
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/first-user/job.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: test-secret
+  tenant.password: example-password
+tests:
+  - it: adds the backoffice defaults under the MZINGA_ names
+    template: templates/backoffice-configMap.yaml
+    asserts:
+      - equal:
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
+          value: organizations,projects,environments,assets
+      - equal:
+          path: data.MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY
+          value: "0"
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY
+
+  - it: adds the api default under the MZINGA_ name
+    template: templates/api-configMap.yaml
+    asserts:
+      - equal:
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
+          value: organizations,projects,environments,assets
+      - notExists:
+          path: data.MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY
+
+  - it: keeps a value set under the PAYLOAD_ name without adding the default
+    template: templates/backoffice-configMap.yaml
+    set:
+      backoffice.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+    asserts:
+      - equal:
+          path: data.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS
+          value: collections
+      - notExists:
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
+      - equal:
+          path: data.MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY
+          value: "0"
+
+  - it: keeps a value set under the MZINGA_ name
+    template: templates/api-configMap.yaml
+    set:
+      api.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+    asserts:
+      - equal:
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
+          value: collections
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS
+
+  - it: keeps an empty value instead of the default
+    template: templates/api-configMap.yaml
+    set:
+      api.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: ""
+    asserts:
+      - equal:
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
+          value: ""
+
+  - it: leaves out a variable set to null
+    template: templates/api-configMap.yaml
+    set:
+      api.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: null
+    asserts:
+      - notExists:
+          path: data.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS
+
+  - it: renders an empty ConfigMap when every default is left out
+    template: templates/api-configMap.yaml
+    set:
+      api.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: null
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: creates the first admin user with the default local login
+    template: templates/first-user/job.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: skips the first admin user when the MZINGA_ name turns off the local login
+    template: templates/first-user/job.yaml
+    set:
+      backoffice.customization.MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "1"
+    asserts:
+      - hasDocuments:
+          count: 0

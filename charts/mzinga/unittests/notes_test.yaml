@@ -49,3 +49,19 @@ tests:
     asserts:
       - notMatchRegexRaw:
           pattern: NOTICE
+
+  - it: should warn when both names of a variable differ
+    set:
+      backoffice.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+      backoffice.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations
+    asserts:
+      - matchRegexRaw:
+          pattern: "backoffice.customization: MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS and PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS differ; Mzinga uses MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS"
+
+  - it: should not warn when both names have the same value
+    set:
+      api.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+      api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+    asserts:
+      - notMatchRegexRaw:
+          pattern: WARNING

@@ -153,3 +153,33 @@ tests:
       - equal:
           path: metadata.annotations["nginx.ingress.kubernetes.io/affinity"]
           value: cookie
+  - it: limits connections and requests per client address on the ingress
+    set:
+      ws.enabled: true
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/limit-connections"]
+          value: "100"
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/limit-rps"]
+          value: "20"
+  - it: lets the annotations override the limits, and 0 turn one off
+    set:
+      ws.enabled: true
+      ws.connectionLimits.requestsPerSecond: 0
+      ws.ingress.annotations:
+        nginx.ingress.kubernetes.io/limit-connections: "500"
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/limit-connections"]
+          value: "500"
+      - notExists:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/limit-rps"]

@@ -140,7 +140,12 @@ metadata:
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
   annotations:
-    {{- with .Values.ws.ingress.annotations }}
+    {{- $limits := dict }}
+    {{- with .Values.ws.connectionLimits }}
+    {{- if .perClient }}{{- $_ := set $limits "nginx.ingress.kubernetes.io/limit-connections" (toString (int .perClient)) }}{{- end }}
+    {{- if .requestsPerSecond }}{{- $_ := set $limits "nginx.ingress.kubernetes.io/limit-rps" (toString (int .requestsPerSecond)) }}{{- end }}
+    {{- end }}
+    {{- with (merge (deepCopy (.Values.ws.ingress.annotations | default dict)) $limits) }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:

@@ -118,3 +118,19 @@ tests:
           content:
             name: MZINGA_RESTART_DEPLOYMENTS
             value: mzinga-api,mzinga-bo
+  - it: should restart ws too when it is enabled
+    set:
+      ws.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_RESTART_DEPLOYMENTS
+            value: mzinga-api,mzinga-bo,mzinga-ws
+        template: templates/backoffice.yaml
+        documentIndex: 0
+      - equal:
+          path: rules[0].resourceNames
+          value: ["mzinga-api", "mzinga-bo", "mzinga-ws"]
+        template: templates/restart-rbac.yaml
+        documentIndex: 1

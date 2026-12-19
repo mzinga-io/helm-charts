@@ -552,11 +552,18 @@ default).
 {{- end -}}
 {{- end }}
 
+{{/* Deployments the rolling restart patches: api, backoffice, and ws when enabled. */}}
+{{- define "mzinga.restart.deployments" -}}
+{{- $names := list .Values.api.name .Values.backoffice.name -}}
+{{- if .Values.ws.enabled -}}{{- $names = append $names .Values.ws.name -}}{{- end -}}
+{{- join "," $names -}}
+{{- end }}
+
 {{/* Env for the rolling restart (decision AO2). */}}
 {{- define "mzinga.restart.env" -}}
 {{- if .Values.restart.enabled }}
 - name: MZINGA_RESTART_DEPLOYMENTS
-  value: {{ printf "%s,%s" .Values.api.name .Values.backoffice.name | quote }}
+  value: {{ include "mzinga.restart.deployments" . | quote }}
 - name: POD_NAMESPACE
   valueFrom:
     fieldRef:

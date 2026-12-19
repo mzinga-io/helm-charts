@@ -49,6 +49,9 @@ spec:
             {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
           env:
+            # No Service: nothing is served, the loop only needs Mzinga running.
+            - name: MZINGA_MODE
+              value: api
             # The loop writes: read from the primary.
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}

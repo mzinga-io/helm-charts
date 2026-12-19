@@ -1,4 +1,7 @@
 {{- if .Values.ws.enabled -}}
+{{- $image := dict "repository" (.Values.ws.image.repository | default .Values.api.image.repository) "tag" (.Values.ws.image.tag | default .Values.api.image.tag) "registry" (.Values.ws.image.registry | default .Values.api.image.registry) }}
+{{- /* Real-time service (RT2): the api image with MZINGA_MODE=realtime. It serves only
+WebSockets, probes and metrics; every document is read with the client's credential. */}}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -8,7 +11,7 @@ metadata:
     app: mzinga-frontend
     role: ws
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-    {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.ws "context" $) | nindent 4 }}
+    {{- include "mzinga.dd_unified_tagging.labels" (dict "item" (dict "name" .Values.ws.name "image" $image) "defaultTag" $.Chart.AppVersion "context" $) | nindent 4 }}
 spec:
   {{- include "mzinga.replicas" (dict "key" "ws" "context" $) | nindent 2 }}
   revisionHistoryLimit: 3
@@ -22,55 +25,87 @@ spec:
         app: mzinga-frontend
         role: ws
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
-        {{- include "mzinga.dd_unified_tagging.labels" (dict "item" .Values.ws "context" $) | nindent 8 }}
-      {{- include "mzinga.podAnnotations" (dict "configMaps" (list "ws-configMap.yaml") "context" $) | nindent 6 }}
+        {{- include "mzinga.dd_unified_tagging.labels" (dict "item" (dict "name" .Values.ws.name "image" $image) "defaultTag" $.Chart.AppVersion "context" $) | nindent 8 }}
+        {{- range $key, $value := .Values.storage.podLabels }}
+        {{ $key }}: {{ $value | toString | quote }}
+        {{- end }}
+      {{- include "mzinga.podAnnotations" (dict "configMaps" (list "api-configMap.yaml" "common-configMap.yaml" "ws-configMap.yaml") "checksums" (dict "credentials" (toJson (list .Values.secret .Values.sendgridApiKey .Values.credentials))) "context" $) | nindent 6 }}
     spec:
+      {{- with (include "mzinga.app.serviceAccountName" .) }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       {{- include "mzinga.affinity" (dict "affinity" .Values.ws.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.ws.tolerations  "context" $) | nindent 6 }}
       {{- include "mzinga.topologySpread" (dict "key" "ws" "context" $) | nindent 6 }}
       containers:
         - name: ws
-          {{- include "mzinga.image" (dict "image" .Values.ws.image "context" $) | nindent 10 }}
+          {{- include "mzinga.image" (dict "image" $image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
           ports:
             - containerPort: 3100
+          # The same settings as the api pods, so documents read here are the ones the API returns.
           envFrom:
             - secretRef:
                 name: {{ .Values.database.secretRef }}
             - configMapRef:
+                name: {{ .Values.common.name }}
+            - secretRef:
+                name: {{ include "mzinga.credentials.secretName" . }}
+            - configMapRef:
+                name: {{ .Values.api.name }}-customization
+            - configMapRef:
                 name: {{ .Values.ws.name }}-customization
+            {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
           env:
+            - name: MZINGA_MODE
+              value: realtime
             - name: PORT
               value: "3100"
-            - name: TESTMODE
-              value: "no"
-            - name: TENANT
-              value: {{ .Values.tenant.name }}
-            - name: SERVICE_NAME
-              value: {{ .Values.ws.name }}
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.ws }}
-            - name: MONGODB_DATABASE
-              value: $(database)
-            - name: MONGODB_COLLECTION
-              value: alerts
+            - name: MZINGA_PUBLIC_SERVER_URL
+              value: {{ .Values.api.publicURL }}
+            - name: REALTIME_COLLECTIONS
+              value: {{ join "," .Values.ws.collections | quote }}
+            - name: REALTIME_DEFAULT_COLLECTIONS
+              value: {{ join "," .Values.ws.defaultCollections | quote }}
+            - name: REALTIME_ALLOWED_ORIGINS
+              value: {{ join "," .Values.ws.allowedOrigins | quote }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.ws.otel_console_exporter | quote }}
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ .Values.telemetry.exporter_otlp_endpoint }}
             - name: OTEL_LOG_LEVEL
               value: {{ .Values.ws.otel_log_level }}
+            - name: SERVICE_NAME
+              value: {{ .Values.ws.name }}
             {{- include "mzinga.dd_unified_tagging.env_variables" . | nindent 12 }}
+            {{- include "mzinga.storage.env" . | nindent 12 }}
+            {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
           {{- if .Values.ws.resources }}
           resources: {{- toYaml .Values.ws.resources | nindent 12 }}
           {{- end }}
+          imagePullPolicy: Always
           livenessProbe:
             httpGet:
               path: /probes/health
               port: 3100
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
+          # Not ready until the change stream is open.
           readinessProbe:
             httpGet:
               path: /probes/ready
               port: 3100
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
+          startupProbe:
+            httpGet:
+              path: /probes/startup
+              port: 3100
+            initialDelaySeconds: 10
+            timeoutSeconds: 10
+            periodSeconds: 30
 ---
 apiVersion: v1
 kind: Service

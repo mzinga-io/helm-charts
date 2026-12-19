@@ -78,7 +78,8 @@ database:
   additionalOptions:
     api: readPreference=secondary
     backoffice: readPreference=primary
-    ws: readPreference=secondary
+    # -- Read from the primary: the real-time service reads each document right after the change, before a secondary may have it.
+    ws: readPreference=primary
   backup_enabled: true
   cron_jobs:
     username: backup
@@ -305,17 +306,26 @@ events:
   # of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions).
   secretRef: ""
 ws:
-  # -- Enable WebSocket deployment
+  # -- Enable the real-time (WebSocket) deployment: the api image with `MZINGA_MODE=realtime`. See [Real-time](#real-time).
   enabled: false
   name: mzinga-ws
   # -- Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`.
   hostname: ""
   replicas: 1
+  # -- Image. Empty fields use `api.image`.
   image:
-    repository: mzinga/payload/ws-service
+    repository: ""
     tag: ""
-    registry: newesissrl.azurecr.io
-  publicURL: ""
+    registry: ""
+  # -- Collections clients may subscribe to (`REALTIME_COLLECTIONS`). Empty: any collection the client can read.
+  collections: []
+  # -- Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`).
+  # `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`.
+  defaultCollections:
+    - alerts
+  # -- Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`.
+  # Tokens and API keys work from any origin.
+  allowedOrigins: []
   tolerations: []
   ingress:
     annotations:
@@ -323,9 +333,12 @@ ws:
       kubernetes.io/ingress.allow-http: 'false'
       kubernetes.io/ingress.class: nginx
       kubernetes.io/tls-acme: 'true'
-      nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+      nginx.ingress.kubernetes.io/proxy-body-size: "1m"
       nginx.ingress.kubernetes.io/proxy-read-timeout: "7200"
       nginx.ingress.kubernetes.io/proxy-send-timeout: "7200"
+      # Socket.IO's HTTP long-polling needs every request of a session on the same pod.
+      nginx.ingress.kubernetes.io/affinity: cookie
+      nginx.ingress.kubernetes.io/session-cookie-name: mzinga-ws
   # -- Affinities for MZinga websocket service
   affinity: {}
     # nodeAffinity:

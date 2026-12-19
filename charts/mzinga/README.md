@@ -168,6 +168,8 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
 - Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins.
 - SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
+- Each deployment serves only its part (`MZINGA_MODE`, see [Real-time](#real-time)): the api host serves REST and GraphQL only; the admin UI, `/api/admin` and the management API (`/api/management/v1`) are on the backoffice host. Point management clients (Terraform provider, operator, scripts) at the backoffice URL.
+- `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.ws` defaults to `readPreference=primary`. Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`).
 - The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
 
 ### Upgrading from earlier chart versions
@@ -186,6 +188,21 @@ Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron sch
 - `off`: nowhere; no scheduled task fires.
 
 `scheduler.intervalMs` sets how often the loop looks for due tasks (default 60 seconds).
+
+## Real-time
+
+`ws.enabled: true` deploys the real-time service: the api image with `MZINGA_MODE=realtime`, on the `ws` hostname. It serves only WebSockets ([Socket.IO](https://socket.io/docs/v4/)), probes and metrics; see "Deployment modes" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#deployment-modes) for the client protocol.
+
+| Deployment | `MZINGA_MODE` | Serves |
+|---|---|---|
+| backoffice | `backoffice` | admin UI, REST, GraphQL, management API |
+| api | `api` | REST, GraphQL |
+| ws | `realtime` | WebSockets |
+
+- Every change is read back with the client's own credential (token, API key, or the session cookie from one of `ws.allowedOrigins`), so clients get what the API returns to them. Anonymous clients get what anonymous API requests see.
+- `ws.collections` limits what clients may subscribe to (default: any collection the client can read). `ws.defaultCollections` (default `alerts`) subscribes every socket when it connects, for clients that never send `subscribe`.
+- The pods use the api settings (`api.customization`, storage, credentials) plus `ws.customization`, and read from the primary (`database.additionalOptions.ws`).
+- With more than one replica, Socket.IO's HTTP long-polling needs sticky sessions: the default Ingress annotations set ingress-nginx cookie affinity. With `exposure.type: gateway`, configure session affinity on the Gateway, or have clients use the WebSocket transport only.
 
 ## Exposure
 
@@ -355,7 +372,7 @@ backoffice:
 | database.serviceURI | string | `"mongodb-psmdb-db-newesis.mongodb.svc.cluster.local"` |  |
 | database.additionalOptions.api | string | `"readPreference=secondary"` |  |
 | database.additionalOptions.backoffice | string | `"readPreference=primary"` |  |
-| database.additionalOptions.ws | string | `"readPreference=secondary"` |  |
+| database.additionalOptions.ws | string | `"readPreference=primary"` | Read from the primary: the real-time service reads each document right after the change, before a secondary may have it. |
 | database.backup_enabled | bool | `true` |  |
 | database.cron_jobs.username | string | `"backup"` |  |
 | database.cron_jobs.password | string | `""` | Password of the backup database user. Required when `database.backup_enabled` is true. |
@@ -446,22 +463,24 @@ backoffice:
 | events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
 | events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
 | events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |
-| ws.enabled | bool | `false` | Enable WebSocket deployment |
+| ws.enabled | bool | `false` | Enable the real-time (WebSocket) deployment: the api image with `MZINGA_MODE=realtime`. See [Real-time](#real-time). |
 | ws.name | string | `"mzinga-ws"` |  |
 | ws.hostname | string | `""` | Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | ws.replicas | int | `1` |  |
-| ws.image.repository | string | `"mzinga/payload/ws-service"` |  |
-| ws.image.tag | string | `""` |  |
-| ws.image.registry | string | `"newesissrl.azurecr.io"` |  |
-| ws.publicURL | string | `""` |  |
+| ws.image | object | `{"registry":"","repository":"","tag":""}` | Image. Empty fields use `api.image`. |
+| ws.collections | list | `[]` | Collections clients may subscribe to (`REALTIME_COLLECTIONS`). Empty: any collection the client can read. |
+| ws.defaultCollections | list | `["alerts"]` | Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`). `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`. |
+| ws.allowedOrigins | list | `[]` | Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`. Tokens and API keys work from any origin. |
 | ws.tolerations | list | `[]` |  |
 | ws.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.class" | string | `"nginx"` |  |
 | ws.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
-| ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"100m"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"1m"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-read-timeout" | string | `"7200"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-send-timeout" | string | `"7200"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/affinity" | string | `"cookie"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/session-cookie-name" | string | `"mzinga-ws"` |  |
 | ws.affinity | object | `{}` | Affinities for MZinga websocket service |
 | ws.resources.requests.memory | string | `"250Mi"` |  |
 | ws.resources.requests.cpu | float | `0.5` |  |

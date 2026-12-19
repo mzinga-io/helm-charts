@@ -50,6 +50,9 @@ spec:
             {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
           env:
+            # RT2: REST and GraphQL only; the admin UI and the management API are on the backoffice host.
+            - name: MZINGA_MODE
+              value: api
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.api }}
             - name: MZINGA_PUBLIC_SERVER_URL

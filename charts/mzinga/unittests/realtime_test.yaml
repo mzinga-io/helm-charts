@@ -1,0 +1,137 @@
+suite: real-time service and deployment modes (RT2)
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/ws.yaml
+  - templates/scheduler/deployment.yaml
+  - templates/common-configMap.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/ws-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: serves the management API and the admin UI only from the backoffice
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_MODE
+            value: api
+        template: templates/api.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_MODE
+            value: backoffice
+        template: templates/backoffice.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 0
+        template: templates/ws.yaml
+
+  - it: runs the dedicated scheduler without the backoffice surface
+    set:
+      scheduler.mode: dedicated
+    template: templates/scheduler/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_MODE
+            value: api
+
+  - it: runs ws in realtime mode with the api settings and keeps alerts for earlier clients
+    set:
+      ws.enabled: true
+      api.publicURL: https://api.example.com
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_MODE
+            value: realtime
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REALTIME_DEFAULT_COLLECTIONS
+            value: alerts
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_PUBLIC_SERVER_URL
+            value: https://api.example.com
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[?(@.name == "MONGODB_URI")].value
+          pattern: readPreference=primary$
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            secretRef:
+              name: mzinga-common-credentials
+      - contains:
+          path: spec.template.spec.containers[0].envFrom
+          content:
+            configMapRef:
+              name: mzinga-api-customization
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MONGODB_COLLECTION
+            value: alerts
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /probes/ready
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /probes/health
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3100
+
+  - it: passes the collections and allowed origins
+    set:
+      ws.enabled: true
+      ws.collections: [alerts, news]
+      ws.defaultCollections: []
+      ws.allowedOrigins: [https://www.example.com, https://example.com]
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REALTIME_COLLECTIONS
+            value: alerts,news
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REALTIME_DEFAULT_COLLECTIONS
+            value: ""
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REALTIME_ALLOWED_ORIGINS
+            value: https://www.example.com,https://example.com
+
+  - it: keeps long-polling sessions on one pod behind ingress-nginx
+    set:
+      ws.enabled: true
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Ingress
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/affinity"]
+          value: cookie

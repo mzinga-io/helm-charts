@@ -197,6 +197,12 @@
                 "customization": {
                     "type": "object",
                     "properties": {
+                        "MZINGA_PUBLIC_CUSTOM_ICON_SRC": {
+                            "type": "string"
+                        },
+                        "MZINGA_PUBLIC_CUSTOM_LOGO_SRC": {
+                            "type": "string"
+                        },
                         "PAYLOAD_PUBLIC_CUSTOM_ICON_SRC": {
                             "type": "string"
                         },

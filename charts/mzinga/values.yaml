@@ -187,9 +187,9 @@ backoffice:
     limits:
       memory: 500Mi
       cpu: 1
+  # -- Environment of the backoffice (ConfigMap). The admin UI shows the Mzinga logo and mark; set
+  # `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` to image URLs to replace them.
   customization:
-    PAYLOAD_PUBLIC_CUSTOM_ICON_SRC: https://via.placeholder.com/32x32/008000
-    PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC: https://via.placeholder.com/180x180/FFFF00
     PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
     PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"
   otel_log_level: ""

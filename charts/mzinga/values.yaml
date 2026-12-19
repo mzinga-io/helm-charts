@@ -327,8 +327,15 @@ ws:
   # -- Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`.
   # Tokens and API keys work from any origin.
   allowedOrigins: []
-  # -- (int) Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. 0: read at once (with `readPreference=primary`).
+  # -- (int) Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it.
   readDelayMs: 2000
+  # -- Limits per client IP address on the ws Ingress (ingress-nginx `limit-connections` and `limit-rps`; not applied with `exposure.type: gateway`).
+  # 0 turns a limit off. Clients behind one NAT or proxy share an address, so keep them generous.
+  connectionLimits:
+    # -- (int) Open connections per client address.
+    perClient: 100
+    # -- (int) Requests per second per client address (handshakes and long-polling requests; a WebSocket counts once). Bursts up to 5 times this are allowed.
+    requestsPerSecond: 20
   tolerations: []
   ingress:
     annotations:

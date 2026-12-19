@@ -202,7 +202,9 @@ Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron sch
 - Every change is read back with the client's own credential (token, API key, or the session cookie from one of `ws.allowedOrigins`), so clients get what the API returns to them. Anonymous clients get what anonymous API requests see.
 - `ws.collections` limits what clients may subscribe to (default: any collection the client can read). `ws.defaultCollections` (default `alerts`) subscribes every socket when it connects, for clients that never send `subscribe`.
 - The pods use the api settings (`api.customization`, storage, credentials) plus `ws.customization`.
-- api and ws read from the secondaries with majority read concern (`database.additionalOptions`); the backoffice reads from the primary. ws waits `ws.readDelayMs` (2 s) after each change before reading it, so the secondaries have applied it. A secondary lagging more than that can return the previous version; raise the delay, or set `database.additionalOptions.ws: readPreference=primary` and `ws.readDelayMs: 0`.
+- api and ws read from the secondaries with majority read concern (`database.additionalOptions`); the backoffice reads from the primary. ws waits `ws.readDelayMs` (2 s) after each change before reading it, so the secondaries have applied it. Before reading, ws checks that the secondary has the change, and waits the delay again at most twice. If your secondaries often lag more than that, raise the delay. api and ws are frontend services and stay eventually consistent: keep them on the secondaries, and send frontend writes to the api as the signed-in user (they always go to the primary).
+- `ws.connectionLimits` caps open connections (`perClient`, default 100) and requests per second (`requestsPerSecond`, default 20) per client IP address on the Ingress (ingress-nginx). Clients behind one NAT or proxy share an address. With `exposure.type: gateway`, set limits on the Gateway instead.
+- When `restart.enabled`, the rolling restart that follows a new auth or upload collection restarts ws too, so its pods know the new collection.
 - With more than one replica, Socket.IO's HTTP long-polling needs sticky sessions: the default Ingress annotations set ingress-nginx cookie affinity. With `exposure.type: gateway`, configure session affinity on the Gateway, or have clients use the WebSocket transport only.
 
 ## Exposure
@@ -472,7 +474,10 @@ backoffice:
 | ws.collections | list | `[]` | Collections clients may subscribe to (`REALTIME_COLLECTIONS`). Empty: any collection the client can read. |
 | ws.defaultCollections | list | `["alerts"]` | Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`). `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`. |
 | ws.allowedOrigins | list | `[]` | Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`. Tokens and API keys work from any origin. |
-| ws.readDelayMs | int | `2000` | Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. 0: read at once (with `readPreference=primary`). |
+| ws.readDelayMs | int | `2000` | Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. |
+| ws.connectionLimits | object | `{"perClient":100,"requestsPerSecond":20}` | Limits per client IP address on the ws Ingress (ingress-nginx `limit-connections` and `limit-rps`; not applied with `exposure.type: gateway`). 0 turns a limit off. Clients behind one NAT or proxy share an address, so keep them generous. |
+| ws.connectionLimits.perClient | int | `100` | Open connections per client address. |
+| ws.connectionLimits.requestsPerSecond | int | `20` | Requests per second per client address (handshakes and long-polling requests; a WebSocket counts once). Bursts up to 5 times this are allowed. |
 | ws.tolerations | list | `[]` |  |
 | ws.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |

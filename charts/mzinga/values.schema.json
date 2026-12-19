@@ -1226,6 +1226,21 @@
                     "minimum": 0,
                     "description": "Wait after each change before reading it, in milliseconds (REALTIME_READ_DELAY_MS)."
                 },
+                "connectionLimits": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Limits per client IP address on the ws Ingress (ingress-nginx). 0 turns a limit off.",
+                    "properties": {
+                        "perClient": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "requestsPerSecond": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    }
+                },
                 "ingress": {
                     "type": "object",
                     "properties": {

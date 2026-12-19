@@ -71,6 +71,8 @@ spec:
               value: {{ join "," .Values.ws.defaultCollections | quote }}
             - name: REALTIME_ALLOWED_ORIGINS
               value: {{ join "," .Values.ws.allowedOrigins | quote }}
+            - name: REALTIME_READ_DELAY_MS
+              value: {{ .Values.ws.readDelayMs | toString | quote }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.ws.otel_console_exporter | quote }}
             - name: OTEL_LOG_LEVEL

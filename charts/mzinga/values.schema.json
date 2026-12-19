@@ -1221,6 +1221,11 @@
                         "type": "string"
                     }
                 },
+                "readDelayMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Wait after each change before reading it, in milliseconds (REALTIME_READ_DELAY_MS)."
+                },
                 "ingress": {
                     "type": "object",
                     "properties": {

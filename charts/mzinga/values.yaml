@@ -76,10 +76,11 @@ database:
   secretRef: mzinga-users-creds
   serviceURI: mongodb-psmdb-db-newesis.mongodb.svc.cluster.local
   additionalOptions:
-    api: readPreference=secondary
+    # -- The frontend API reads from the secondaries, with majority read concern (only data that can't be rolled back).
+    api: readPreference=secondaryPreferred&readConcernLevel=majority
     backoffice: readPreference=primary
-    # -- Read from the primary: the real-time service reads each document right after the change, before a secondary may have it.
-    ws: readPreference=primary
+    # -- As `api`. The real-time service waits `ws.readDelayMs` after each change before reading it, so the secondaries have applied it.
+    ws: readPreference=secondaryPreferred&readConcernLevel=majority
   backup_enabled: true
   cron_jobs:
     username: backup
@@ -326,6 +327,8 @@ ws:
   # -- Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`.
   # Tokens and API keys work from any origin.
   allowedOrigins: []
+  # -- (int) Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. 0: read at once (with `readPreference=primary`).
+  readDelayMs: 2000
   tolerations: []
   ingress:
     annotations:

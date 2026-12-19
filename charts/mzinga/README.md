@@ -169,7 +169,7 @@ Chart 1.0 runs Mzinga apps 1.0, which keeps custom entity definitions in the dat
 - Chart 1.0 needs mzinga-apps 1.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins.
 - SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
 - Each deployment serves only its part (`MZINGA_MODE`, see [Real-time](#real-time)): the api host serves REST and GraphQL only; the admin UI, `/api/admin` and the management API (`/api/management/v1`) are on the backoffice host. Point management clients (Terraform provider, operator, scripts) at the backoffice URL.
-- `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.ws` defaults to `readPreference=primary`. Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`).
+- `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.api` and `.ws` default to `readPreference=secondaryPreferred&readConcernLevel=majority` (was `readPreference=secondary`). Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`).
 - The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
 
 ### Upgrading from earlier chart versions
@@ -201,7 +201,8 @@ Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron sch
 
 - Every change is read back with the client's own credential (token, API key, or the session cookie from one of `ws.allowedOrigins`), so clients get what the API returns to them. Anonymous clients get what anonymous API requests see.
 - `ws.collections` limits what clients may subscribe to (default: any collection the client can read). `ws.defaultCollections` (default `alerts`) subscribes every socket when it connects, for clients that never send `subscribe`.
-- The pods use the api settings (`api.customization`, storage, credentials) plus `ws.customization`, and read from the primary (`database.additionalOptions.ws`).
+- The pods use the api settings (`api.customization`, storage, credentials) plus `ws.customization`.
+- api and ws read from the secondaries with majority read concern (`database.additionalOptions`); the backoffice reads from the primary. ws waits `ws.readDelayMs` (2 s) after each change before reading it, so the secondaries have applied it. A secondary lagging more than that can return the previous version; raise the delay, or set `database.additionalOptions.ws: readPreference=primary` and `ws.readDelayMs: 0`.
 - With more than one replica, Socket.IO's HTTP long-polling needs sticky sessions: the default Ingress annotations set ingress-nginx cookie affinity. With `exposure.type: gateway`, configure session affinity on the Gateway, or have clients use the WebSocket transport only.
 
 ## Exposure
@@ -370,9 +371,9 @@ backoffice:
 | publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
 | database.secretRef | string | `"mzinga-users-creds"` |  |
 | database.serviceURI | string | `"mongodb-psmdb-db-newesis.mongodb.svc.cluster.local"` |  |
-| database.additionalOptions.api | string | `"readPreference=secondary"` |  |
+| database.additionalOptions.api | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | The frontend API reads from the secondaries, with majority read concern (only data that can't be rolled back). |
 | database.additionalOptions.backoffice | string | `"readPreference=primary"` |  |
-| database.additionalOptions.ws | string | `"readPreference=primary"` | Read from the primary: the real-time service reads each document right after the change, before a secondary may have it. |
+| database.additionalOptions.ws | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | As `api`. The real-time service waits `ws.readDelayMs` after each change before reading it, so the secondaries have applied it. |
 | database.backup_enabled | bool | `true` |  |
 | database.cron_jobs.username | string | `"backup"` |  |
 | database.cron_jobs.password | string | `""` | Password of the backup database user. Required when `database.backup_enabled` is true. |
@@ -471,6 +472,7 @@ backoffice:
 | ws.collections | list | `[]` | Collections clients may subscribe to (`REALTIME_COLLECTIONS`). Empty: any collection the client can read. |
 | ws.defaultCollections | list | `["alerts"]` | Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`). `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`. |
 | ws.allowedOrigins | list | `[]` | Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`. Tokens and API keys work from any origin. |
+| ws.readDelayMs | int | `2000` | Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. 0: read at once (with `readPreference=primary`). |
 | ws.tolerations | list | `[]` |  |
 | ws.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |

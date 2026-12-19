@@ -34,6 +34,19 @@ tests:
           count: 0
         template: templates/ws.yaml
 
+  - it: reads from the secondaries on api, from the primary on backoffice
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[?(@.name == "MONGODB_URI")].value
+          pattern: readPreference=secondaryPreferred&readConcernLevel=majority$
+        template: templates/api.yaml
+        documentIndex: 0
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[?(@.name == "MONGODB_URI")].value
+          pattern: readPreference=primary$
+        template: templates/backoffice.yaml
+        documentIndex: 0
+
   - it: runs the dedicated scheduler without the backoffice surface
     set:
       scheduler.mode: dedicated
@@ -71,7 +84,12 @@ tests:
             value: https://api.example.com
       - matchRegex:
           path: spec.template.spec.containers[0].env[?(@.name == "MONGODB_URI")].value
-          pattern: readPreference=primary$
+          pattern: readPreference=secondaryPreferred&readConcernLevel=majority$
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REALTIME_READ_DELAY_MS
+            value: "2000"
       - contains:
           path: spec.template.spec.containers[0].envFrom
           content:

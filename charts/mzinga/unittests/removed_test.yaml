@@ -1,4 +1,4 @@
-suite: settings removed in chart 1.0
+suite: settings removed in chart 2.0
 templates:
   - templates/validate.yaml
 tests:
@@ -9,7 +9,7 @@ tests:
         enabled: true
     asserts:
       - failedTemplate:
-          errorPattern: copy_files_hook was removed in chart 1.0
+          errorPattern: copy_files_hook was removed in chart 2.0
   - it: ignores copy_files_hook when it is disabled
     template: templates/validate.yaml
     set:

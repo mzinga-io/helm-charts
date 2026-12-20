@@ -572,15 +572,15 @@ default).
 {{- end }}
 
 {{/*
-Settings removed in chart 1.0. Custom entity definitions live in the database
-from Mzinga apps 1.0, so the jobs that copied definition files to the tenant
+Settings removed in chart 2.0. Custom entity definitions live in the database
+from Mzinga apps 2.0, so the jobs that copied definition files to the tenant
 volume and restarted the pods are gone. Fail instead of silently ignoring a
 release that still turns them on.
 */}}
 {{- define "mzinga.removed.validate" -}}
 {{- $hook := .Values.copy_files_hook | default dict -}}
 {{- if $hook.enabled -}}
-  {{- fail "copy_files_hook was removed in chart 1.0: custom entity definitions are managed through the API, see \"Upgrading to chart 1.0\" in the chart README" -}}
+  {{- fail "copy_files_hook was removed in chart 2.0: custom entity definitions are managed through the API, see \"Upgrading to chart 2.0\" in the chart README" -}}
 {{- end -}}
 {{- end }}
 

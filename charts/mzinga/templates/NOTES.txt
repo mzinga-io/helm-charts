@@ -33,11 +33,11 @@
 Mzinga {{ .Chart.AppVersion }} is deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
 {{- if $stillSet }}
 
-WARNING: these role variables are no longer read by mzinga-apps 1.0:
+WARNING: these role variables are no longer read by mzinga-apps 2.0:
 {{- range $stillSet }}
   - {{ . }}
 {{- end }}
-At its first start, apps 1.0 copies them into Admin > Roles (logged as [MIGRATIONS] roles-from-environment).
+At its first start, apps 2.0 copies them into Admin > Roles (logged as [MIGRATIONS] roles-from-environment).
 Once that has run, remove them from your values.
 {{- end }}
 {{- if $zitadel }}

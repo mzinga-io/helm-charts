@@ -156,6 +156,7 @@ nodePool:
 
 ### Upgrading from earlier chart versions
 
+- Chart 1.0.0 is chart 0.13.6 renumbered, without changes: Mzinga 2.0 ships core, apps and the chart together as 2.0.0, so the 0.x line becomes 1.0.0 first. Upgrading from 0.13.x to 1.0.0 changes nothing.
 - With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.
 - All pods restart once, because of the new topology spread constraints and annotations.
 - On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.

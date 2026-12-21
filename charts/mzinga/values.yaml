@@ -301,6 +301,24 @@ restart:
     # -- Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the
     # namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images.
     imagePullSecrets: []
+# -- Startup migrations before an upgrade. See [Startup migrations](#startup-migrations).
+migrations:
+  job:
+    # -- Run the startup migrations in a pre-upgrade hook Job (Argo CD: PreSync) with the api image, before the
+    # new pods roll out. The pods run the same migrations at start, so turning it off is safe.
+    enabled: true
+    # -- Seconds before the Job is stopped and the upgrade fails.
+    activeDeadlineSeconds: 1800
+    # -- Retries of a failed run.
+    backoffLimit: 1
+    # -- ServiceAccount of the Job. Empty: the namespace's `default` ServiceAccount (the chart's own
+    # ServiceAccounts don't exist yet when Argo CD runs the hook for a first install).
+    serviceAccountName: ""
+    # -- Image pull secrets of the Job, e.g. `[{name: acr-pull}]`, when the `default` ServiceAccount doesn't have them.
+    imagePullSecrets: []
+    # -- Tolerations added to `api.tolerations`.
+    tolerations: []
+    resources: {}
 # -- Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README.
 events:
   # -- Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys,

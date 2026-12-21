@@ -1700,6 +1700,46 @@
                     }
                 }
             }
+        },
+        "migrations": {
+            "description": "Startup migrations before an upgrade.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "job": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "description": "Run the startup migrations in a pre-upgrade hook Job.",
+                            "type": "boolean"
+                        },
+                        "activeDeadlineSeconds": {
+                            "type": "integer",
+                            "minimum": 60
+                        },
+                        "backoffLimit": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "serviceAccountName": {
+                            "type": "string"
+                        },
+                        "imagePullSecrets": {
+                            "type": "array",
+                            "items": {
+                                "type": "object"
+                            }
+                        },
+                        "tolerations": {
+                            "type": "array"
+                        },
+                        "resources": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
         }
     }
 }

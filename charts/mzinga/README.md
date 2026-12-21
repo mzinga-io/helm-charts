@@ -166,6 +166,7 @@ Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the dat
 - The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 2.0 imports the definition files it finds there into the database, once.
 - The `time-based-executions` CronJob, its script and Secret are removed, with `cron_jobs` and `api.api_key`: scheduled tasks are fired by Mzinga itself (see [Scheduled tasks](#scheduled-tasks)). `scheduler.debug` is ignored.
 - The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
+- Apps 2.0 runs its upgrade migrations (roles, admin webhooks, user API keys, admin operations) once, in a pre-upgrade Job and again at the pods' start (see [Startup migrations](#startup-migrations)).
 - The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 2.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
 - User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
 - Chart 2.0 needs mzinga-apps 2.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins (`helm upgrade` warns when they differ).
@@ -182,6 +183,20 @@ Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the dat
 - All pods restart once, because of the new topology spread constraints and annotations.
 - On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.
 - Pods no longer restart on upgrades that change nothing. Images with mutable tags (an empty `tag` means `latest`) aren't pulled again unless you set `rolloutOnEveryUpgrade: true` or pin the tags.
+
+## Startup migrations
+
+Mzinga apps 2.0 migrates 0.x data at its start (see "Upgrading from 0.x" in the mzinga-apps README). Each migration runs once, under a claim in the `apps-migrations` collection: when several pods start together, one runs it and the others wait, and a pod is ready only once its start is complete (`/probes/ready`).
+
+With `migrations.job.enabled` (the default), a pre-upgrade hook Job runs the migrations with the api image before the new pods roll out, while the previous pods keep serving. Argo CD runs it as a PreSync hook, at every sync. When the migrations are already done it ends in a few seconds.
+
+`helm upgrade` waits for the Job up to `--timeout` (5 minutes by default). The first upgrade from 0.x copies the admin operations into the audit log, which takes longer on a large database: pass a longer timeout, for example `--timeout 30m` (the Job itself stops after `migrations.job.activeDeadlineSeconds`).
+
+- The Job runs before the release's objects are updated, so it uses the database Secret, the credentials Secret and the ConfigMaps of the previous release. Missing ones are skipped; without database settings (a first install) it exits without migrating.
+- It uses the database's primary (`database.additionalOptions.backoffice`) and never fires scheduled tasks.
+- A failed migration fails the Job and the upgrade, before any pod changes: read the Job's logs (`kubectl logs job/<api.name>-migrations`), fix the cause and upgrade again. The failed Job stays until the next upgrade. To upgrade anyway, set `migrations.job.enabled: false`: the pods retry the migration at their start.
+- It runs with the namespace's `default` ServiceAccount unless `migrations.job.serviceAccountName` is set; add `migrations.job.imagePullSecrets` when that ServiceAccount can't pull the api image.
+- An api image without the migration script (2.0.0 prereleases before it) skips the Job.
 
 ## Scheduled tasks
 
@@ -477,6 +492,13 @@ backoffice:
 | restart.enabled | bool | `true` | Give api and backoffice a ServiceAccount with a Role that can only `get` and `patch` their own Deployments. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead. |
 | restart.serviceAccount.name | string | `""` | ServiceAccount to create. Defaults to `<release>-mzinga`. |
 | restart.serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images. |
+| migrations | object | `{"job":{"activeDeadlineSeconds":1800,"backoffLimit":1,"enabled":true,"imagePullSecrets":[],"resources":{},"serviceAccountName":"","tolerations":[]}}` | Startup migrations before an upgrade. See [Startup migrations](#startup-migrations). |
+| migrations.job.enabled | bool | `true` | Run the startup migrations in a pre-upgrade hook Job (Argo CD: PreSync) with the api image, before the new pods roll out. The pods run the same migrations at start, so turning it off is safe. |
+| migrations.job.activeDeadlineSeconds | int | `1800` | Seconds before the Job is stopped and the upgrade fails. |
+| migrations.job.backoffLimit | int | `1` | Retries of a failed run. |
+| migrations.job.serviceAccountName | string | `""` | ServiceAccount of the Job. Empty: the namespace's `default` ServiceAccount (the chart's own ServiceAccounts don't exist yet when Argo CD runs the hook for a first install). |
+| migrations.job.imagePullSecrets | list | `[]` | Image pull secrets of the Job, e.g. `[{name: acr-pull}]`, when the `default` ServiceAccount doesn't have them. |
+| migrations.job.tolerations | list | `[]` | Tolerations added to `api.tolerations`. |
 | events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
 | events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
 | events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |

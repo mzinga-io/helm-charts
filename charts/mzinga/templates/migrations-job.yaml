@@ -1,0 +1,89 @@
+{{- /*
+Startup migrations (mzinga-apps "Upgrading from 0.x") run before the new pods
+roll out, while the previous pods keep serving. A Helm pre-upgrade hook, which
+Argo CD runs as a PreSync hook (at every sync, the first one included).
+
+It runs before this release's objects are applied, so it only uses what the
+previous release created: the references are optional, and the script exits
+0 when the database settings aren't there yet (first install). The pods run
+the same migrations under a claim, so the job is a head start, not a
+requirement: an image without the script skips it.
+*/ -}}
+{{- if .Values.migrations.job.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.api.name }}-migrations
+  labels:
+    app: mzinga
+    role: migrations
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "-5"
+    # A failed job stays until the next upgrade, for its logs.
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.job.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.job.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app: mzinga
+        role: migrations
+    spec:
+      restartPolicy: Never
+      {{- with .Values.migrations.job.serviceAccountName }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      {{- with .Values.migrations.job.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "mzinga.affinity" (dict "affinity" .Values.api.affinity "context" $) | nindent 6 }}
+      {{- include "mzinga.tolerations" (dict "tolerations" (concat .Values.api.tolerations .Values.migrations.job.tolerations | default list) "context" $) | nindent 6 }}
+      containers:
+        - name: migrations
+          {{- include "mzinga.image" (dict "image" .Values.api.image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
+          imagePullPolicy: Always
+          command:
+            - /bin/sh
+            - -c
+            - |
+              if [ ! -f dist/scripts/runStartupMigrations.js ]; then
+                echo "This image has no dist/scripts/runStartupMigrations.js: the pods run the migrations at start."
+                exit 0
+              fi
+              exec node dist/scripts/runStartupMigrations.js
+          envFrom:
+            - secretRef:
+                name: {{ .Values.database.secretRef }}
+                optional: true
+            - configMapRef:
+                name: {{ .Values.common.name }}
+                optional: true
+            - secretRef:
+                name: {{ include "mzinga.credentials.secretName" . }}
+                optional: true
+            - configMapRef:
+                name: {{ .Values.api.name }}-customization
+                optional: true
+            {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
+          env:
+            - name: MZINGA_MODE
+              value: api
+            # Reads and writes on the primary, as the backoffice.
+            - name: MONGODB_URI
+              value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
+            - name: MZINGA_PUBLIC_SERVER_URL
+              value: {{ .Values.api.publicURL }}
+            - name: SCHEDULER_ENABLED
+              value: "false"
+            - name: SERVICE_NAME
+              value: {{ .Values.api.name }}-migrations
+            {{- include "mzinga.storage.env" . | nindent 12 }}
+            {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
+          {{- with .Values.migrations.job.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

@@ -130,7 +130,8 @@ jobs:
         run: |
           CURRENT_BRANCH=${{ github.ref }}
           git add charts/mzinga/Chart.yaml
-          git commit --no-verify -m "chore(deps): update Chart.yaml version to ${{ needs.tag.outputs.version }}."
+          # Nothing to commit when the merged pull request already set this version.
+          git diff --cached --quiet || git commit --no-verify -m "chore(deps): update Chart.yaml version to ${{ needs.tag.outputs.version }}."
           git push --set-upstream origin ${CURRENT_BRANCH#refs/}
 
       - name: Update Helm chart docs

@@ -1,0 +1,4 @@
+{{- if eq (.Values.relay.mode | default "app") "dedicated" }}
+# Outbox relay: the api image with the relay on and no Service.
+{{ include "mzinga.worker.deployment" (dict "role" "relay" "context" $) }}
+{{- end }}

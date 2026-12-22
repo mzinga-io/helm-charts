@@ -45,6 +45,18 @@ To uninstall the chart:
 <!-- Keep full URL links to repo files because this README syncs from main to gh-pages.  -->
 Chart documentation is available in [mzinga directory](https://github.com/mzinga-io/helm-charts/blob/main/charts/mzinga/README.md).
 
+## Versions and support
+
+The `mzinga` chart follows Mzinga's major versions: chart 2.x installs mzinga-apps 2.x, and its default image tag is the chart's `appVersion`.
+
+| Chart | Status |
+|---|---|
+| 2.x | Current: features, fixes and security fixes |
+| 1.x | Security fixes only |
+| 0.x | No updates. Chart 1.0.0 is chart 0.13.6 renumbered, so moving to 1.0.0 changes nothing |
+
+To upgrade a release to chart 2.x, read "Upgrading to chart 2.0" in the [chart documentation](https://github.com/mzinga-io/helm-charts/blob/main/charts/mzinga/README.md) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
+
 ## Contributing
 
 <!-- Keep full URL links to repo files because this README syncs from main to gh-pages.  -->

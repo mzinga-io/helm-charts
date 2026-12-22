@@ -11,8 +11,8 @@ sources:
   - https://github.com/mzinga-io/helm-charts
   - https://github.com/mzinga-io/mzinga-apps
 version: "0.13.3"
-# renovate: image=mzinga-io/mzinga-apps
-appVersion: "1.0.0-beta.2"
+# renovate: image=ghcr.io/mzinga-io/mzinga-api
+appVersion: "2.0.0"
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/mzinga-io/mzinga-apps
 keywords:

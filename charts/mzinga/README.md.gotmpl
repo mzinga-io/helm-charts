@@ -14,6 +14,19 @@
 
 {{ template "chart.requirementsSection" . }}
 
+## Overview
+
+Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally a MongoDB replica set, RabbitMQ and the sync service. Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
+
+📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io), in particular [Helm chart](https://docs.mzinga.io/run/helm-chart), [Upgrading to Apps 2.0](https://docs.mzinga.io/upgrading/upgrading-mzinga-apps-2.0) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
+
+```console
+helm repo add mzingaio https://mzinga-io.github.io/helm-charts
+helm install example mzingaio/mzinga --set secret=[RANDOM_SECRET] -f my-values.yaml
+```
+
+Chart 2.x needs mzinga-apps 2.x. Chart 1.x receives security fixes only; chart 0.x receives no updates.
+
 ## File storage
 
 By default, api and backoffice keep uploaded files on the tenant persistent volume (`storage.provider: local`). To use S3, Azure Blob Storage or Google Cloud Storage, set `storage.provider`, put non-secret settings in `storage.config`, and put credentials in a Secret named by `storage.secretRef`, or use workload identity. The settings are described in the "File Storage" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#file-storage).
@@ -285,7 +298,6 @@ api and backoffice run the same Mzinga server, so set access and SSO variables i
 
 ### Roles
 
-Requires mzinga-apps 0.15.0 or later.
 
 | Role | Can do | Admin panel |
 |---|---|---|

@@ -1,5 +1,5 @@
 apiVersion: v2
-description: A Helm chart for Kubernetes to deploy an MZinga instance.
+description: A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 icon: https://www.newesis.com/wp-content/uploads/2019/05/cropped-newesis.png
 type: application
 maintainers:
@@ -11,8 +11,8 @@ sources:
   - https://github.com/mzinga-io/helm-charts
   - https://github.com/mzinga-io/mzinga-apps
 version: "1.0.0"
-# renovate: image=mzinga-io/mzinga-apps
-appVersion: "0.31.1"
+# renovate: image=ghcr.io/mzinga-io/mzinga-api
+appVersion: "2.0.0"
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/mzinga-io/mzinga-apps
 keywords:

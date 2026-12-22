@@ -1,0 +1,20 @@
+suite: settings removed in chart 2.0
+templates:
+  - templates/validate.yaml
+tests:
+  - it: fails when copy_files_hook is still enabled
+    template: templates/validate.yaml
+    set:
+      copy_files_hook:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: copy_files_hook was removed in chart 2.0
+  - it: ignores copy_files_hook when it is disabled
+    template: templates/validate.yaml
+    set:
+      copy_files_hook:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

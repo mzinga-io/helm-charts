@@ -24,7 +24,7 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: ^newesissrl\.azurecr\.io/mzinga/payload/gh/(api|backoffice):9\.8\.7$
+          pattern: ^ghcr\.io/mzinga-io/mzinga-(api|backoffice):9\.8\.7$
       - equal:
           path: metadata.labels["tags.datadoghq.com/version"]
           value: "9.8.7"
@@ -42,7 +42,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: newesissrl.azurecr.io/mzinga/payload/gh/api:1.2.3
+          value: ghcr.io/mzinga-io/mzinga-api:1.2.3
       - equal:
           path: spec.template.metadata.labels["tags.datadoghq.com/version"]
           value: "1.2.3"
@@ -57,28 +57,63 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: newesissrl.azurecr.io/mzinga/payload/gh/backoffice:1.2.4
+          value: ghcr.io/mzinga-io/mzinga-backoffice:1.2.4
       - equal:
           path: metadata.labels["tags.datadoghq.com/version"]
           value: "1.2.4"
 
-  - it: should keep ws on latest (not the chart appVersion) and label it as ws
+  - it: should still pull api and backoffice from the legacy registry when set
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    set:
+      api.image.registry: newesissrl.azurecr.io
+      api.image.repository: mzinga/payload/gh/api
+      backoffice.image.registry: newesissrl.azurecr.io
+      backoffice.image.repository: mzinga/payload/gh/backoffice
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: ^newesissrl\.azurecr\.io/mzinga/payload/gh/(api|backoffice):9\.8\.7$
+
+  - it: should run ws from the api image on the chart appVersion and label it as ws
     template: templates/ws.yaml
     documentSelector:
       path: kind
       value: Deployment
     set:
       ws.enabled: true
+    chart:
+      appVersion: 9.8.7
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: newesissrl.azurecr.io/mzinga/payload/ws-service:latest
+          value: ghcr.io/mzinga-io/mzinga-api:9.8.7
       - equal:
           path: metadata.labels["tags.datadoghq.com/service"]
           value: mzinga-ws
       - equal:
           path: metadata.labels["tags.datadoghq.com/version"]
-          value: latest
+          value: 9.8.7
       - equal:
           path: spec.template.metadata.labels["tags.datadoghq.com/version"]
-          value: latest
+          value: 9.8.7
+
+  - it: should follow api.image for ws, field by field
+    template: templates/ws.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      ws.enabled: true
+      api.image.registry: registry.example.com
+      api.image.tag: 1.2.3
+      ws.image.tag: 1.2.4
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/mzinga-io/mzinga-api:1.2.4

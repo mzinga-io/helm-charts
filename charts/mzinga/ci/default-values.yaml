@@ -1,0 +1,8 @@
+# Values for chart-testing (ct lint). The chart ships no default credentials,
+# so lint supplies placeholders.
+secret: ci-placeholder-secret
+tenant:
+  password: ci-placeholder-password
+database:
+  cron_jobs:
+    password: ci-placeholder-password

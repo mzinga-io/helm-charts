@@ -50,11 +50,14 @@ spec:
             {{- with (include "mzinga.storage.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.events.envFrom" .) }}{{ . | nindent 12 }}{{- end }}
           env:
+            # RT2: admin UI, REST, GraphQL and the management API.
+            - name: MZINGA_MODE
+              value: backoffice
             - name: MONGODB_URI
               value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
-            - name: PAYLOAD_PUBLIC_SERVER_URL
+            - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ .Values.backoffice.publicURL | default .Values.publicServerURL }}
-            - name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
+            - name: MZINGA_PUBLIC_COOKIE_DOMAIN
               value: {{ include "mzinga.hostname" (dict "key" "backoffice" "context" $) }}
             - name: OTEL_CONSOLE_EXPORTER
               value: {{ .Values.backoffice.otel_console_exporter | quote }}
@@ -66,6 +69,7 @@ spec:
             {{- include "mzinga.storage.env" . | nindent 12 }}
             {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.restart.env" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- include "mzinga.scheduler.env" (dict "workload" "app" "context" $) | nindent 12 }}
           {{- if .Values.backoffice.resources }}
           resources: {{- toYaml .Values.backoffice.resources | nindent 12 }}
           {{- end }}

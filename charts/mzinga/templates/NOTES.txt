@@ -1,0 +1,59 @@
+{{- $conflicts := list -}}
+{{- range $workload := list "api" "backoffice" "ws" -}}
+{{- $customization := (index $.Values $workload).customization | default dict -}}
+{{- range $key, $value := $customization -}}
+{{- if hasPrefix "MZINGA_" $key -}}
+{{- $legacy := printf "PAYLOAD_%s" (trimPrefix "MZINGA_" $key) -}}
+{{- if and (hasKey $customization $legacy) (ne (toString (index $customization $legacy)) (toString $value)) -}}
+{{- $conflicts = append $conflicts (printf "%s.customization: %s and %s differ; Mzinga uses %s" $workload $key $legacy $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $legacyRoles := list "PAYLOAD_PUBLIC_ADDITIONAL_ROLES" "PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES" "PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES" "PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES" -}}
+{{- $stillSet := list -}}
+{{- range $workload := list "api" "backoffice" -}}
+{{- $customization := (index $.Values $workload).customization | default dict -}}
+{{- range $key := $legacyRoles -}}
+{{- if index $customization $key -}}
+{{- $stillSet = append $stillSet (printf "%s.customization.%s" $workload $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $zitadel := list -}}
+{{- range $workload := list "api" "backoffice" -}}
+{{- range $key, $value := ((index $.Values $workload).customization | default dict) -}}
+{{- if and (hasPrefix "PAYLOAD_PUBLIC_ZITADEL_" $key) $value -}}
+{{- $zitadel = append $zitadel (printf "%s.customization.%s: use MZINGA_PUBLIC_OIDC_%s" $workload $key (trimPrefix "PAYLOAD_PUBLIC_ZITADEL_" $key)) -}}
+{{- else if and (eq $key "PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN") $value -}}
+{{- $zitadel = append $zitadel (printf "%s.customization.%s: use MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN" $workload $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+Mzinga {{ .Chart.AppVersion }} is deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+{{- if $stillSet }}
+
+WARNING: these role variables are no longer read by mzinga-apps 2.0:
+{{- range $stillSet }}
+  - {{ . }}
+{{- end }}
+At its first start, apps 2.0 copies them into Admin > Roles (logged as [MIGRATIONS] roles-from-environment).
+Once that has run, remove them from your values.
+{{- end }}
+{{- if $zitadel }}
+
+NOTICE: the Zitadel variable names are deprecated (they work until Mzinga 3.0):
+{{- range $zitadel }}
+  - {{ . }}
+{{- end }}
+With Zitadel, also set OIDC_PROVIDER: zitadel when you rename them: without it, the new names
+select the generic provider (no roles from Zitadel metadata, and a different default scope).
+{{- end }}
+{{- if $conflicts }}
+
+WARNING: both names of a variable are set with different values:
+{{- range $conflicts }}
+  - {{ . }}
+{{- end }}
+Keep only the MZINGA_ name.
+{{- end }}

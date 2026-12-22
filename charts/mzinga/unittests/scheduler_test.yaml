@@ -1,0 +1,107 @@
+suite: scheduled tasks loop
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/scheduler/deployment.yaml
+  - templates/validate.yaml
+  - templates/common-configMap.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: runs the loop in api and backoffice by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "true"
+        template: templates/api.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "true"
+        template: templates/backoffice.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 0
+        template: templates/scheduler/deployment.yaml
+
+  - it: moves the loop to a dedicated Deployment
+    set:
+      scheduler.mode: dedicated
+      scheduler.intervalMs: 30000
+      scheduler.replicas: 2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "false"
+        template: templates/api.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "false"
+        template: templates/backoffice.yaml
+        documentIndex: 0
+      - isKind:
+          of: Deployment
+        template: templates/scheduler/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: mzinga-scheduler
+        template: templates/scheduler/deployment.yaml
+      - equal:
+          path: spec.replicas
+          value: 2
+        template: templates/scheduler/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "true"
+        template: templates/scheduler/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_INTERVAL_MS
+            value: "30000"
+        template: templates/scheduler/deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/scheduler/deployment.yaml
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^ghcr\.io/mzinga-io/mzinga-api:'
+        template: templates/scheduler/deployment.yaml
+
+  - it: turns the loop off everywhere
+    set:
+      scheduler.mode: "off"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "false"
+        template: templates/api.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 0
+        template: templates/scheduler/deployment.yaml
+
+  - it: refuses an unknown mode
+    set:
+      scheduler.mode: cronjob
+    template: templates/validate.yaml
+    asserts:
+      - failedTemplate: {}

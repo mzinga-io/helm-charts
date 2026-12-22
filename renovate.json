@@ -30,8 +30,8 @@
         "helm-values"
       ],
       "matchPackageNames": [
-        "newesissrl.azurecr.io/mzinga/payload/gh/api",
-        "newesissrl.azurecr.io/mzinga/payload/gh/backoffice"
+        "ghcr.io/mzinga-io/mzinga-api",
+        "ghcr.io/mzinga-io/mzinga-backoffice"
       ],
       "enabled": false
     }
@@ -41,15 +41,15 @@
   "customManagers": [
     {
       "customType": "regex",
-      "datasourceTemplate": "github-tags",
-      "packageNameTemplate": "mzinga-io/mzinga-apps",
+      "datasourceTemplate": "docker",
+      "packageNameTemplate": "ghcr.io/mzinga-io/mzinga-api",
       "managerFilePatterns": [
         "/^charts/mzinga/Chart\\.yaml$/"
       ],
       "matchStrings": [
         "#\\s*renovate: image=(?<depName>.*?)\\s+appVersion:\\s*[\"']?(?<currentValue>[\\w+\\.\\-]*)"
       ],
-      "description": "Bump charts/mzinga appVersion (default api/backoffice image tag) to the latest mzinga-apps release tag"
+      "description": "Bump charts/mzinga appVersion (default api/backoffice image tag) to the latest stable tag of the public image ghcr.io/mzinga-io/mzinga-api"
     }
   ]
 }

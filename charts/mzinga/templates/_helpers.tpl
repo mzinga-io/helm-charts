@@ -454,8 +454,8 @@ File storage (see .Values.storage). Shared by the api and backoffice deployments
 {{- if regexMatch "SECRET|ACCESS_KEY_ID|ACCOUNT_KEY|CONNECTION_STRING|CREDENTIALS|PASSWORD|TOKEN" $key -}}
 {{- fail (printf "storage.config.%s looks like a credential: put it in the Secret named by storage.secretRef" $key) -}}
 {{- end -}}
-{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (eq $key "STORAGE_PROVIDER") -}}
-{{- fail (printf "storage.config.%s is not allowed: use storage.provider, and never PAYLOAD_PUBLIC_ keys" $key) -}}
+{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (hasPrefix "MZINGA_PUBLIC_" $key) (eq $key "STORAGE_PROVIDER") -}}
+{{- fail (printf "storage.config.%s is not allowed: use storage.provider, and never PAYLOAD_PUBLIC_ or MZINGA_PUBLIC_ keys" $key) -}}
 {{- end -}}
 {{- end -}}
 {{- end }}
@@ -522,10 +522,10 @@ load with envFrom, chart-managed unless credentials.existingSecret is set.
 
 {{- define "mzinga.credentials.validate" -}}
 {{- range $key, $_ := .Values.credentials.env -}}
-{{- if hasPrefix "PAYLOAD_PUBLIC_" $key -}}
-{{- fail (printf "credentials.env.%s: PAYLOAD_PUBLIC_ variables are built into the admin bundle and are never secret; use api.customization and backoffice.customization" $key) -}}
+{{- if or (hasPrefix "PAYLOAD_PUBLIC_" $key) (hasPrefix "MZINGA_PUBLIC_" $key) -}}
+{{- fail (printf "credentials.env.%s: PAYLOAD_PUBLIC_ and MZINGA_PUBLIC_ variables are built into the admin bundle and are never secret; use api.customization and backoffice.customization" $key) -}}
 {{- end -}}
-{{- if or (eq $key "PAYLOAD_SECRET") (eq $key "SENDGRID_API_KEY") -}}
+{{- if has $key (list "MZINGA_SECRET" "PAYLOAD_SECRET" "SENDGRID_API_KEY") -}}
 {{- fail (printf "credentials.env.%s: use the `secret` and `sendgridApiKey` values" $key) -}}
 {{- end -}}
 {{- end -}}
@@ -552,14 +552,100 @@ default).
 {{- end -}}
 {{- end }}
 
+{{/* Deployments the rolling restart patches: api, backoffice, and ws when enabled. */}}
+{{- define "mzinga.restart.deployments" -}}
+{{- $names := list .Values.api.name .Values.backoffice.name -}}
+{{- if .Values.ws.enabled -}}{{- $names = append $names .Values.ws.name -}}{{- end -}}
+{{- join "," $names -}}
+{{- end }}
+
 {{/* Env for the rolling restart (decision AO2). */}}
 {{- define "mzinga.restart.env" -}}
 {{- if .Values.restart.enabled }}
 - name: MZINGA_RESTART_DEPLOYMENTS
-  value: {{ printf "%s,%s" .Values.api.name .Values.backoffice.name | quote }}
+  value: {{ include "mzinga.restart.deployments" . | quote }}
 - name: POD_NAMESPACE
   valueFrom:
     fieldRef:
       fieldPath: metadata.namespace
 {{- end }}
+{{- end }}
+
+{{/*
+Settings removed in chart 2.0. Custom entity definitions live in the database
+from Mzinga apps 2.0, so the jobs that copied definition files to the tenant
+volume and restarted the pods are gone. Fail instead of silently ignoring a
+release that still turns them on.
+*/}}
+{{- define "mzinga.removed.validate" -}}
+{{- $hook := .Values.copy_files_hook | default dict -}}
+{{- if $hook.enabled -}}
+  {{- fail "copy_files_hook was removed in chart 2.0: custom entity definitions are managed through the API, see \"Upgrading to chart 2.0\" in the chart README" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Scheduled tasks loop (ST1). "workload" is "app" (api and backoffice) or
+"scheduler" (the dedicated Deployment).
+*/}}
+{{- define "mzinga.scheduler.env" -}}
+{{- $mode := .context.Values.scheduler.mode | default "app" -}}
+{{- $on := or (and (eq .workload "app") (eq $mode "app")) (and (eq .workload "scheduler") (eq $mode "dedicated")) -}}
+- name: SCHEDULER_ENABLED
+  value: {{ ternary "true" "false" $on | quote }}
+{{- with .context.Values.scheduler.intervalMs }}
+- name: SCHEDULER_INTERVAL_MS
+  value: {{ int64 . | toString | quote }}
+{{- end }}
+{{- end }}
+
+{{- define "mzinga.scheduler.validate" -}}
+{{- $mode := .Values.scheduler.mode | default "app" -}}
+{{- if not (has $mode (list "app" "dedicated" "off")) -}}
+  {{- fail (printf "scheduler.mode must be app, dedicated or off, got %q" $mode) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"1" when the backoffice turns off email and password login. Same precedence
+as Mzinga: MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY, when set, wins over
+PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY.
+*/}}
+{{- define "mzinga.localStrategy.disabled" -}}
+{{- $c := include "mzinga.customization" (dict "workload" "backoffice" "context" .) | fromYaml -}}
+{{- $v := index $c "MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY" | default "" | toString -}}
+{{- if eq $v "" -}}{{- $v = index $c "PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY" | default "" | toString -}}{{- end -}}
+{{- $v -}}
+{{- end }}
+
+{{/*
+The environment in a workload's customization ConfigMap: the release's
+`<workload>.customization`, plus the chart defaults below under their
+MZINGA_ name, each one only when the release sets neither its MZINGA_ nor its
+PAYLOAD_ name. So a release can use either name without the default overriding
+it or conflicting with it. A key set to null is dropped and gets no default.
+*/}}
+{{- define "mzinga.customization.defaults" -}}
+api:
+  PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
+backoffice:
+  PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets
+  PUBLIC_DISABLE_LOCAL_STRATEGY: "0"
+{{- end }}
+
+{{- define "mzinga.customization" -}}
+{{- $values := (index .context.Values .workload).customization | default dict -}}
+{{- $defaults := index (include "mzinga.customization.defaults" . | fromYaml) .workload | default dict -}}
+{{- $env := dict -}}
+{{- range $key, $value := $values -}}
+{{- if not (kindIs "invalid" $value) -}}
+{{- $_ := set $env $key $value -}}
+{{- end -}}
+{{- end -}}
+{{- range $name, $value := $defaults -}}
+{{- if not (or (hasKey $values (printf "MZINGA_%s" $name)) (hasKey $values (printf "PAYLOAD_%s" $name))) -}}
+{{- $_ := set $env (printf "MZINGA_%s" $name) $value -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $env -}}
 {{- end }}

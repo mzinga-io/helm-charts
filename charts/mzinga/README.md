@@ -1,8 +1,8 @@
 # mzinga
 
-![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.31.1](https://img.shields.io/badge/AppVersion-0.31.1-informational?style=flat-square)
+![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.0.0](https://img.shields.io/badge/AppVersion-2.0.0-informational?style=flat-square)
 
-A Helm chart for Kubernetes to deploy an MZinga instance.
+A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
 **Homepage:** <https://github.com/mzinga-io/mzinga-apps>
 
@@ -21,11 +21,24 @@ A Helm chart for Kubernetes to deploy an MZinga instance.
 
 Kubernetes: `>=1.25.0-0`
 
+## Overview
+
+Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally a MongoDB replica set, RabbitMQ and the sync service. Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
+
+📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io), in particular [Helm chart](https://docs.mzinga.io/run/helm-chart), [Upgrading to Apps 2.0](https://docs.mzinga.io/upgrading/upgrading-mzinga-apps-2.0) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
+
+```console
+helm repo add mzingaio https://mzinga-io.github.io/helm-charts
+helm install example mzingaio/mzinga --set secret=[RANDOM_SECRET] -f my-values.yaml
+```
+
+Chart 2.x needs mzinga-apps 2.x. Chart 1.x receives security fixes only; chart 0.x receives no updates.
+
 ## File storage
 
 By default, api and backoffice keep uploaded files on the tenant persistent volume (`storage.provider: local`). To use S3, Azure Blob Storage or Google Cloud Storage, set `storage.provider`, put non-secret settings in `storage.config`, and put credentials in a Secret named by `storage.secretRef`, or use workload identity. The settings are described in the "File Storage" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#file-storage).
 
-The chart refuses credential-like keys (`*SECRET*`, `*ACCOUNT_KEY*`, `*CONNECTION_STRING*`, `*CREDENTIALS*`, ...) and `PAYLOAD_PUBLIC_*` keys in `storage.config`.
+The chart refuses credential-like keys (`*SECRET*`, `*ACCOUNT_KEY*`, `*CONNECTION_STRING*`, `*CREDENTIALS*`, ...) and `MZINGA_PUBLIC_*` or `PAYLOAD_PUBLIC_*` keys in `storage.config`.
 
 Amazon S3 with IRSA:
 
@@ -70,7 +83,9 @@ storage:
 
 ## Credentials
 
-api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`PAYLOAD_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`). Existing values keep working; the variables the pods see don't change.
+api and backoffice load their credentials from a Secret with `envFrom`, not from the common ConfigMap. By default the chart creates `<common.name>-credentials` (`mzinga-common-credentials`) from the same values as before: `secret` (`MZINGA_SECRET`) and `sendgridApiKey` (`SENDGRID_API_KEY`).
+
+The chart ships no default credentials. Set `secret` (or `credentials.existingSecret`), `tenant.password` while the local login is enabled, `database.cron_jobs.password` while `database.backup_enabled` is true, and `zitadel_database.psql_postgres_password` while `zitadel_database.backup_enabled` is true; rendering fails with a message when one of them is missing. Releases that relied on the defaults of earlier chart versions must now set the same values explicitly: changing `secret` logs every user out and makes data encrypted with the old value unreadable.
 
 Other secret variables, such as `RABBITMQ_URL` or `HOOKSURL_*` URLs with tokens, can go in `credentials.env` instead of `api.customization`:
 
@@ -80,7 +95,7 @@ credentials:
     RABBITMQ_URL: amqp://[USER]:[PASSWORD]@rabbitmq.example:5672
 ```
 
-To manage the Secret outside the chart (External Secrets, Sealed Secrets, a CSI driver), create it with `PAYLOAD_SECRET`, `SENDGRID_API_KEY` and any other variables, and set:
+To manage the Secret outside the chart (External Secrets, Sealed Secrets, a CSI driver), create it with `MZINGA_SECRET` (or the 0.x name `PAYLOAD_SECRET`), `SENDGRID_API_KEY` and any other variables, and set:
 
 ```yaml
 credentials:
@@ -111,7 +126,7 @@ events:
   secretRef: example-events-secrets
 ```
 
-The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `PAYLOAD_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
+The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `MZINGA_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
 
 ```bash
 kubectl create secret generic example-events-secrets \
@@ -154,13 +169,77 @@ nodePool:
 - The custom tier no longer requires `persistence.volumes.custom`.
 - `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
 
+### Upgrading to chart 2.0
+
+Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 is chart 0.13.6 and apps 1.0.0 is apps 0.31.1, renumbered without changes so that the three share the major version: upgrading from 0.x to 1.0.0 changes nothing, and these steps apply from 1.x and from any 0.x release alike. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0` instead.
+
+**Support:** chart 2.x is the current line; chart 1.x receives security fixes only; chart 0.x receives no updates. See [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
+
+Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the database. Definitions are created and changed through the admin UI or the API; plain collections apply without a restart, and auth or upload collections show a restart prompt (or take `restart=true` on the API).
+
+- The custom entity file pipeline is removed: the `ce-enabler` CronJob, the `copy_files_hook` Jobs, their scripts, and the `<tenant>-sa` ServiceAccount with its Role on Deployments. Helm deletes them on upgrade. A release that still sets `copy_files_hook.enabled: true` fails with a message; delete the key. `cron_jobs.extensibility` is ignored and can be deleted.
+- The tenant volume stays: it holds uploaded files with `storage.provider: local` (the default), and on the first start apps 2.0 imports the definition files it finds there into the database, once.
+- The `time-based-executions` CronJob, its script and Secret are removed, with `cron_jobs` and `api.api_key`: scheduled tasks are fired by Mzinga itself (see [Scheduled tasks](#scheduled-tasks)). `scheduler.debug` is ignored.
+- The rolling restart uses its own ServiceAccount and a Role limited to the api and backoffice Deployments (see [Rolling restart](#rolling-restart)).
+- Apps 2.0 runs its upgrade migrations (roles, admin webhooks, user API keys, admin operations) once, in a pre-upgrade Job and again at the pods' start (see [Startup migrations](#startup-migrations)).
+- The role variables (`PAYLOAD_PUBLIC_*_ROLES`) are no longer read: apps 2.0 copies them into Admin > Roles at its first start, and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` has no default any more (see [Roles](#roles)). Remove them after the upgrade.
+- User API keys are off: integrations send `Authorization: api-clients API-Key <same key>` (see [API clients](#api-clients)).
+- Chart 2.0 needs mzinga-apps 2.0. The variables the chart sets use the `MZINGA_` names: `MZINGA_PUBLIC_SERVER_URL`, `MZINGA_PUBLIC_COOKIE_DOMAIN`, `MZINGA_PUBLIC_OIDC_COOKIE_NAME` and `MZINGA_SECRET` in the credentials Secret. In `customization` and existing Secrets, the `PAYLOAD_` names keep working until Mzinga 3.0; when both are set, the `MZINGA_` one wins (`helm upgrade` warns when they differ).
+- SSO variables have OIDC names (see [Single sign-on](#single-sign-on-zitadel-keycloak-or-another-oidc-provider)); `helm upgrade` lists the Zitadel names still in use.
+- Each deployment serves only its part (`MZINGA_MODE`, see [Real-time](#real-time)): the api host serves REST and GraphQL only; the admin UI, `/api/admin` and the management API (`/api/management/v1`) are on the backoffice host. Point management clients (Terraform provider, operator, scripts) at the backoffice URL.
+- `ws` runs the api image in real-time mode instead of the separate WebSocket service. Clients get the documents the API would return to them, with their credential; anonymous clients get what anonymous API requests see. `ws.image` now defaults to `api.image`, `ws.publicURL` is no longer used, and `database.additionalOptions.api` and `.ws` default to `readPreference=secondaryPreferred&readConcernLevel=majority` (was `readPreference=secondary`). Clients that never subscribe keep receiving `alerts` (`ws.defaultCollections`). [Moving from the WSS service](https://docs.mzinga.io/run/realtime#moving-from-the-wss-service) shows one message in both formats.
+- `api.customization` and `backoffice.customization` are empty by default. The chart adds its defaults (`MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS`, and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` on the backoffice) only when the release sets neither the `MZINGA_` nor the `PAYLOAD_` name, so a release keeps its values under either name (see [Variable names](#variable-names)).
+- `backoffice.customization` no longer sets placeholder images for the logo and icon: the admin UI shows the Mzinga logo and mark. Releases that set `PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC` or `PAYLOAD_PUBLIC_CUSTOM_ICON_SRC` in their own values keep their images; a release that copied the placeholder URLs can delete them.
+- The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
+
 ### Upgrading from earlier chart versions
 
-- Chart 1.0.0 is chart 0.13.6 renumbered, without changes: Mzinga 2.0 ships core, apps and the chart together as 2.0.0, so the 0.x line becomes 1.0.0 first. Upgrading from 0.13.x to 1.0.0 changes nothing.
 - With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.
 - All pods restart once, because of the new topology spread constraints and annotations.
 - On the basic tier, `<workload>.replicas` is now applied; earlier versions always ran 1 replica.
 - Pods no longer restart on upgrades that change nothing. Images with mutable tags (an empty `tag` means `latest`) aren't pulled again unless you set `rolloutOnEveryUpgrade: true` or pin the tags.
+
+## Startup migrations
+
+Mzinga apps 2.0 migrates 0.x data at its start (see "Upgrading from 0.x" in the mzinga-apps README). Each migration runs once, under a claim in the `apps-migrations` collection: when several pods start together, one runs it and the others wait, and a pod is ready only once its start is complete (`/probes/ready`).
+
+With `migrations.job.enabled` (the default), a pre-upgrade hook Job runs the migrations with the api image before the new pods roll out, while the previous pods keep serving. Argo CD runs it as a PreSync hook, at every sync. When the migrations are already done it ends in a few seconds.
+
+`helm upgrade` waits for the Job up to `--timeout` (5 minutes by default). The first upgrade from 0.x copies the admin operations into the audit log, which takes longer on a large database: pass a longer timeout, for example `--timeout 30m` (the Job itself stops after `migrations.job.activeDeadlineSeconds`).
+
+- The Job runs before the release's objects are updated, so it uses the database Secret, the credentials Secret and the ConfigMaps of the previous release. Missing ones are skipped; without database settings (a first install) it exits without migrating.
+- It uses the database's primary (`database.additionalOptions.backoffice`) and never fires scheduled tasks.
+- A failed migration fails the Job and the upgrade, before any pod changes: read the Job's logs (`kubectl logs job/<api.name>-migrations`), fix the cause and upgrade again. The failed Job stays until the next upgrade. To upgrade anyway, set `migrations.job.enabled: false`: the pods retry the migration at their start.
+- It runs with the namespace's `default` ServiceAccount unless `migrations.job.serviceAccountName` is set; add `migrations.job.imagePullSecrets` when that ServiceAccount can't pull the api image.
+- An api image without the migration script (2.0.0 prereleases before it) skips the Job.
+
+## Scheduled tasks
+
+Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron schedule, from a loop inside the server; see "Scheduled tasks" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#scheduled-tasks). `scheduler.mode` selects where the loop runs:
+
+- `app` (default): in the api and backoffice pods. Every pod checks for due tasks, and each slot still fires once.
+- `dedicated`: in a separate Deployment (`scheduler.name`, the api image, no Service), with the loop turned off in api and backoffice. Use it to keep the work away from request-serving pods.
+- `off`: nowhere; no scheduled task fires.
+
+`scheduler.intervalMs` sets how often the loop looks for due tasks (default 60 seconds).
+
+## Real-time
+
+`ws.enabled: true` deploys the real-time service: the api image with `MZINGA_MODE=realtime`, on the `ws` hostname. It serves only WebSockets ([Socket.IO](https://socket.io/docs/v4/)), probes and metrics; see "Deployment modes" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#deployment-modes) for the client protocol.
+
+| Deployment | `MZINGA_MODE` | Serves |
+|---|---|---|
+| backoffice | `backoffice` | admin UI, REST, GraphQL, management API |
+| api | `api` | REST, GraphQL |
+| ws | `realtime` | WebSockets |
+
+- Every change is read back with the client's own credential (token, API key, or the session cookie from one of `ws.allowedOrigins`), so clients get what the API returns to them. Anonymous clients get what anonymous API requests see.
+- `ws.collections` limits what clients may subscribe to (default: any collection the client can read). `ws.defaultCollections` (default `alerts`) subscribes every socket when it connects, for clients that never send `subscribe`.
+- The pods use the api settings (`api.customization`, storage, credentials) plus `ws.customization`.
+- api and ws read from the secondaries with majority read concern (`database.additionalOptions`); the backoffice reads from the primary. ws waits `ws.readDelayMs` (2 s) after each change before reading it, so the secondaries have applied it. Before reading, ws checks that the secondary has the change, and waits the delay again at most twice. If your secondaries often lag more than that, raise the delay. api and ws are frontend services and stay eventually consistent: keep them on the secondaries, and send frontend writes to the api as the signed-in user (they always go to the primary).
+- `ws.connectionLimits` caps open connections (`perClient`, default 100) and requests per second (`requestsPerSecond`, default 20) per client IP address on the Ingress (ingress-nginx). Clients behind one NAT or proxy share an address. With `exposure.type: gateway`, set limits on the Gateway instead.
+- When `restart.enabled`, the rolling restart that follows a new auth or upload collection restarts ws too, so its pods know the new collection.
+- With more than one replica, Socket.IO's HTTP long-polling needs sticky sessions: the default Ingress annotations set ingress-nginx cookie affinity. With `exposure.type: gateway`, configure session affinity on the Gateway, or have clients use the WebSocket transport only.
 
 ## Exposure
 
@@ -206,13 +285,25 @@ With `gateway`:
 
 `exposure.publicMetrics` (default `true`) routes `/metrics` (port 8888) through the Ingress or HTTPRoute. Set it to `false` to keep metrics inside the cluster; the Services still expose port 8888 for in-cluster scraping.
 
+## Variable names
+
+Mzinga variables use the `MZINGA_` prefix: `MZINGA_PUBLIC_*` for settings the admin UI also reads, `MZINGA_*` for the others. The 0.x names (`PAYLOAD_PUBLIC_*`, `PAYLOAD_*`) keep working until Mzinga 3.0; when both names of a variable are set, Mzinga uses the `MZINGA_` one, and `helm upgrade` lists the pairs whose values differ.
+
+`api.customization` and `backoffice.customization` are empty by default. When the release sets neither name of a variable, the chart adds its default under the `MZINGA_` name:
+
+| Variable | Workloads | Default |
+|---|---|---|
+| `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS` | api, backoffice | `organizations,projects,environments,assets` |
+| `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY` | backoffice | `"0"` |
+
+A value set under either name replaces the default; an empty string is kept as it is. Set the key to `null` to leave the variable out.
+
 ## Access control
 
-api and backoffice run the same Mzinga server, so set access and SSO variables in **both** `api.customization` and `backoffice.customization`, with the same values. Variables starting with `PAYLOAD_PUBLIC_` are also sent to the browser (`env-config.js`): never put secrets in them. Details are in the "Roles and Access" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#roles-and-access).
+api and backoffice run the same Mzinga server, so set access and SSO variables in **both** `api.customization` and `backoffice.customization`, with the same values. Variables starting with `MZINGA_PUBLIC_` (or the old `PAYLOAD_PUBLIC_`) are also sent to the browser (`env-config.js`): never put secrets in them. Details are in the "Roles and Access" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#roles-and-access).
 
 ### Roles
 
-Requires mzinga-apps 0.15.0 or later.
 
 | Role | Can do | Admin panel |
 |---|---|---|
@@ -221,74 +312,60 @@ Requires mzinga-apps 0.15.0 or later.
 | `mzinga-owner` | On the control-plane instance, manage the organizations, projects, environments and assets it owns. | Yes (Owners only) |
 | `public` | Frontend users, and the default role of new users (including SSO users). Read through the API; write nothing. | No |
 
-| Key | Description | Default (empty) |
-|---|---|---|
-| `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES` | Roles that can open the admin panel. | `admin,editor,mzinga-owner` |
-| `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES` | Roles that can write content. Don't add `public`. | `admin,editor` |
-| `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` | Extra roles to offer, comma-separated. | none |
+Custom roles and their capabilities (open the backoffice, write content, read the audit log) are managed in Admin > Roles. Only admins can change a user's roles.
 
-Only admins can change a user's roles.
+The 0.x variables `PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES`, `PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES`, `PAYLOAD_PUBLIC_ADDITIONAL_ROLES` and `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` are no longer read by mzinga-apps 2.0. At its first start, apps 2.0 copies their values into Admin > Roles. Keep them in `api.customization` and `backoffice.customization` for that first upgrade (either pod may run the copy), then remove them; `helm upgrade` prints a reminder while they're set.
 
-### API keys
+### API clients
 
-An API key authenticates as the user that owns it, with that user's roles: send `Authorization: users API-Key <key>`. Without SSO this is how applications integrate: create a dedicated user for each application, with only the roles it needs, and give it a key.
+Applications authenticate as API clients (Admin > API clients) and send `Authorization: api-clients API-Key <key>`. Each client has its own roles and a key shown once.
 
-- A key works only while its user's **Enable API Key** is ticked. Unticking it disables the key immediately.
-- By default only admins can issue, change or disable keys, for any user.
-- `PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES` (comma-separated, empty by default) lets users with those roles enable, disable and change **their own** key, never another user's. Requires mzinga-apps 0.16.0 or later.
+User API keys are off in mzinga-apps 2.0. At the first start, every user with an enabled key gets an API client with the same roles and the same key, so integrations only change the header (`users` becomes `api-clients`). To turn user keys back on for one more major version, set `MZINGA_PUBLIC_USER_API_KEYS_ENABLED: "true"` in both `api.customization` and `backoffice.customization`.
 
-```yaml
-api:
-  customization:
-    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
-backoffice:
-  customization:
-    PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES: editor
-```
+## Single sign-on (Zitadel, Keycloak or another OIDC provider)
 
-## Single sign-on (Zitadel or another OIDC provider)
+SSO is off by default. The login is standard OIDC (authorization code with PKCE), through `@mzinga/plugin-oidc`; see its README for every setting.
 
-SSO is off by default. The login is standard OIDC (authorization code with PKCE, then the userinfo endpoint), so Zitadel, Keycloak and other providers work. The variable names say `ZITADEL` for historical reasons.
-
-In the provider, create an application of type **User Agent** (PKCE, no client secret), with the authorization code grant and this redirect URI registered: `https://<backoffice hostname>/oauth/zitadel/callback`. Any path works, as long as it matches `PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI`.
+In the provider, create a public application (PKCE, no client secret) with the authorization code grant and a redirect URI on the backoffice hostname, for example `https://<backoffice hostname>/oauth/oidc/callback`. Any path works, as long as it matches `MZINGA_PUBLIC_OIDC_REDIRECT_URI`.
 
 | Key | Description |
 |---|---|
-| `PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN` | `"true"` to enable SSO. |
-| `PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID` | Client ID of the provider application. |
-| `PAYLOAD_PUBLIC_ZITADEL_ORGANIZATION_ID` | Zitadel organization ID, added to the scope as `urn:zitadel:iam:org:id:<id>`. Leave empty for other providers. |
-| `PAYLOAD_PUBLIC_ZITADEL_AUTHORIZE_ENDPOINT` | e.g. `https://<zitadel domain>/oauth/v2/authorize`. |
-| `PAYLOAD_PUBLIC_ZITADEL_TOKEN_ENDPOINT` | e.g. `https://<zitadel domain>/oauth/v2/token`. |
-| `PAYLOAD_PUBLIC_ZITADEL_USER_INFO` | e.g. `https://<zitadel domain>/oidc/v1/userinfo`. Required when SSO is enabled: without it, password logins stop working too. |
-| `PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI` | The redirect URI registered in the provider, on the backoffice hostname. |
-| `PAYLOAD_PUBLIC_OIDC_SCOPE` | Optional. Default `openid email profile urn:zitadel:iam:user:metadata`; for other providers e.g. `openid email profile`. |
-| `PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"`. |
+| `MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN` | `"true"` to enable SSO. |
+| `OIDC_PROVIDER` | Preset: `generic` (default), `zitadel` or `keycloak`. It sets the default scope and where roles come from. |
+| `MZINGA_PUBLIC_OIDC_ISSUER` | Issuer URL. The endpoints are discovered from `<issuer>/.well-known/openid-configuration` unless set below. |
+| `MZINGA_PUBLIC_OIDC_CLIENT_ID` | Client ID of the provider application. |
+| `MZINGA_PUBLIC_OIDC_REDIRECT_URI` | The redirect URI registered in the provider. |
+| `MZINGA_PUBLIC_OIDC_AUTHORIZE_ENDPOINT`, `MZINGA_PUBLIC_OIDC_TOKEN_ENDPOINT`, `MZINGA_PUBLIC_OIDC_USER_INFO` | Optional: explicit endpoints instead of discovery. |
+| `MZINGA_PUBLIC_OIDC_SCOPE` | Optional. Default `openid email profile`, plus `urn:zitadel:iam:user:metadata` with the Zitadel preset. |
+| `MZINGA_PUBLIC_OIDC_ORGANIZATION_ID` | Zitadel only: adds the organization scope to the login. |
+| `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY` | `"1"` to turn off email and password login, leaving SSO only. Default `"0"`, added by the chart when neither name is set; the old name `PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY` works too, `MZINGA_` wins. |
 
-The chart already sets the SSO cookie name (`<tenant>_idp_token`) and the cookie domain.
+The chart sets the SSO cookie name (`MZINGA_PUBLIC_OIDC_COOKIE_NAME`, `<tenant>_idp_token`) and the cookie domain.
+
+**Old names.** The 0.x names `PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN` and `PAYLOAD_PUBLIC_ZITADEL_*` still work until Mzinga 3.0, with a warning in the logs, and `helm upgrade` lists them. Deployments that use them get the `zitadel` preset; when you rename them to the OIDC names, set `OIDC_PROVIDER: zitadel` to keep it.
 
 **Users.** On the first login the user is created with the `public` role, unless the provider supplies roles. An existing user with the same email is linked only if the provider reports the email as verified.
 
-**Roles from the provider** (server-side variables, mzinga-apps 0.15.1 or later):
+**Roles from the provider** (server-side variables):
 
 | Key | Description | Default |
 |---|---|---|
-| `OIDC_ROLES_SOURCE` | `zitadel-metadata`: the Zitadel user metadata key `roles` (`admin,editor` or `["admin","editor"]`). `claim`: the userinfo claim named by `OIDC_ROLES_CLAIM`. | `zitadel-metadata` |
-| `OIDC_ROLES_CLAIM` | Claim path for the `claim` source: `urn:zitadel:iam:org:project:roles` for Zitadel project roles (enable "Assert Roles on Authentication" on the project), `realm_access.roles` for Keycloak realm roles, `groups`, ... | none |
+| `OIDC_ROLES_SOURCE` | `zitadel-metadata`: the Zitadel user metadata key `roles` (`admin,editor` or `["admin","editor"]`). `claim`: the userinfo claim named by `OIDC_ROLES_CLAIM`. | `zitadel-metadata` with the Zitadel preset, otherwise `claim` |
+| `OIDC_ROLES_CLAIM` | Claim path for the `claim` source: `urn:zitadel:iam:org:project:roles` for Zitadel project roles (enable "Assert Roles on Authentication" on the project), `realm_access.roles` for Keycloak realm roles (the Keycloak preset's default), `groups`, ... | none |
 | `OIDC_ROLES_MAPPING` | JSON object mapping provider roles to Mzinga roles, e.g. `{"cms-editors":"editor","cms-admins":"admin"}`. Unmapped roles pass through; unknown roles are dropped. | none |
 | `OIDC_MISSING_ROLES_POLICY` | When the provider supplies no known role: `keep` leaves the user's roles unchanged, `default` resets them to `public` (use it when roles are managed only in the provider). | `keep` |
 
-With an SSO session, the user's profile and roles are read from the provider on every request, so changes in the provider apply right away. API keys don't go through the provider: disable a user's key in Mzinga when you remove the user from the provider.
+With the generic preset and no `OIDC_ROLES_*` settings, no roles are read and users keep the roles they have. With an SSO session, the user's profile and roles are read from the provider on every request, so changes in the provider apply right away.
 
 ```yaml
 api:
   customization: &sso
-    PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN: "true"
-    PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID: "[CLIENT_ID]"
-    PAYLOAD_PUBLIC_ZITADEL_ORGANIZATION_ID: "[ORG_ID]"
-    PAYLOAD_PUBLIC_ZITADEL_AUTHORIZE_ENDPOINT: https://zitadel.example.com/oauth/v2/authorize
-    PAYLOAD_PUBLIC_ZITADEL_TOKEN_ENDPOINT: https://zitadel.example.com/oauth/v2/token
-    PAYLOAD_PUBLIC_ZITADEL_USER_INFO: https://zitadel.example.com/oidc/v1/userinfo
-    PAYLOAD_PUBLIC_ZITADEL_REDIRECT_URI: https://admin.example.com/oauth/zitadel/callback
+    MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN: "true"
+    OIDC_PROVIDER: zitadel
+    MZINGA_PUBLIC_OIDC_ISSUER: https://zitadel.example.com
+    MZINGA_PUBLIC_OIDC_CLIENT_ID: "[CLIENT_ID]"
+    MZINGA_PUBLIC_OIDC_ORGANIZATION_ID: "[ORG_ID]"
+    MZINGA_PUBLIC_OIDC_REDIRECT_URI: https://admin.example.com/oauth/oidc/callback
     OIDC_ROLES_SOURCE: claim
     OIDC_ROLES_CLAIM: "urn:zitadel:iam:org:project:roles"
     OIDC_ROLES_MAPPING: '{"cms-editors":"editor","cms-admins":"admin"}'
@@ -309,7 +386,7 @@ backoffice:
 | tenant.env | string | `"prod"` |  |
 | tenant.firstName | string | `"sample"` |  |
 | tenant.lastName | string | `"tenant"` |  |
-| tenant.password | string | `"84b60b91-628b-42e1-adf2-00c12482f27e"` |  |
+| tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case. |
 | tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
 | tenant.site.title | string | `"Demo frontend"` |  |
 | tenant.site.titleSuffix | string | `"Demo frontend"` |  |
@@ -334,23 +411,20 @@ backoffice:
 | customTier.minReplicas | int | `nil` | Replicas of api, backoffice, ws and the sample frontend (required for the custom tier). |
 | customTier.maxReplicas | int | `nil` | api, backoffice and ws autoscale up to this many replicas when it is higher than `minReplicas`; when they are equal the replica count is fixed (required for the custom tier). |
 | customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
-| secret | string | `"cd9a7f30-e078-45fc-b6d2-9e4ebf6420ae"` |  |
+| secret | string | `""` | MZINGA_SECRET of api and backoffice (sessions and encryption keys). Required unless `credentials.existingSecret` is set. Use a long random value, e.g. `openssl rand -hex 32`. |
 | sendgridApiKey | string | `""` |  |
-| credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (PAYLOAD_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
-| credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold PAYLOAD_SECRET and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
-| credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* variables, which end up in the admin bundle. |
+| credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (MZINGA_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
+| credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold MZINGA_SECRET (or PAYLOAD_SECRET) and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
+| credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* or MZINGA_PUBLIC_* variables, which end up in the admin bundle. |
 | publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
-| cron_jobs.extensibility | string | `"ce-enabler"` |  |
-| cron_jobs.scheduler | string | `"time-based-executions"` |  |
-| cron_jobs.tolerations | list | `[]` |  |
 | database.secretRef | string | `"mzinga-users-creds"` |  |
 | database.serviceURI | string | `"mongodb-psmdb-db-newesis.mongodb.svc.cluster.local"` |  |
-| database.additionalOptions.api | string | `"readPreference=secondary"` |  |
+| database.additionalOptions.api | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | The frontend API reads from the secondaries, with majority read concern (only data that can't be rolled back). |
 | database.additionalOptions.backoffice | string | `"readPreference=primary"` |  |
-| database.additionalOptions.ws | string | `"readPreference=secondary"` |  |
+| database.additionalOptions.ws | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | As `api`. The real-time service waits `ws.readDelayMs` after each change before reading it, so the secondaries have applied it. |
 | database.backup_enabled | bool | `true` |  |
 | database.cron_jobs.username | string | `"backup"` |  |
-| database.cron_jobs.password | string | `"backup123456"` |  |
+| database.cron_jobs.password | string | `""` | Password of the backup database user. Required when `database.backup_enabled` is true. |
 | database.cron_jobs.configmap_scripts | string | `"mzinga-db-jobs-scripts"` |  |
 | database.cron_jobs.secret | string | `"mzinga-db-jobs-secret"` |  |
 | database.cron_jobs.azure_storage.account | string | `""` |  |
@@ -368,20 +442,17 @@ backoffice:
 | pvc_sync_hook.debug | bool | `false` |  |
 | pvc_sync_hook.enabled | bool | `false` |  |
 | pvc_sync_hook.tolerations | list | `[]` |  |
-| copy_files_hook.enabled | bool | `false` |  |
-| copy_files_hook.name | string | `"mzinga-copy-files"` |  |
-| copy_files_hook.debug | bool | `false` |  |
-| copy_files_hook.azuredevops_pat | string | `""` |  |
-| copy_files_hook.tolerations | list | `[]` |  |
-| scheduler.name | string | `"mzinga-scheduler"` |  |
-| scheduler.debug | bool | `true` |  |
+| scheduler | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"intervalMs":null,"mode":"app","name":"mzinga-scheduler","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule. |
+| scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
+| scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |
+| scheduler.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability. |
+| scheduler.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
 | common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
 | backoffice.name | string | `"mzinga-bo"` |  |
 | backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | backoffice.replicas | int | `1` |  |
-| backoffice.image.repository | string | `"mzinga/payload/gh/backoffice"` |  |
+| backoffice.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-backoffice","tag":""}` | Image of the backoffice. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/backoffice`) until it is retired. |
 | backoffice.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
-| backoffice.image.registry | string | `"newesissrl.azurecr.io"` |  |
 | backoffice.publicURL | string | `""` |  |
 | backoffice.tolerations | list | `[]` |  |
 | backoffice.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating backoffice ingress resource. |
@@ -394,11 +465,7 @@ backoffice:
 | backoffice.resources.requests.cpu | float | `0.5` |  |
 | backoffice.resources.limits.memory | string | `"500Mi"` |  |
 | backoffice.resources.limits.cpu | int | `1` |  |
-| backoffice.customization.PAYLOAD_PUBLIC_CUSTOM_ICON_SRC | string | `"https://via.placeholder.com/32x32/008000"` |  |
-| backoffice.customization.PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC | string | `"https://via.placeholder.com/180x180/FFFF00"` |  |
-| backoffice.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
-| backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY | string | `"0"` |  |
-| backoffice.customization.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES | string | `""` | API keys: comma-separated roles whose users can enable, disable and change their own API key, e.g. `editor`. Empty (default): only admins manage API keys. Admins can always manage every user's key; a listed role only its own. A key works only while its user's "Enable API Key" is ticked. Set the same value in `api.customization`. |
+| backoffice.customization | object | `{}` | Environment of the backoffice (ConfigMap). Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` when neither name of the variable is set here; set a key to `null` to leave the variable out. The admin UI shows the Mzinga logo and mark; `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` replace them with image URLs. |
 | backoffice.otel_log_level | string | `""` |  |
 | backoffice.otel_console_exporter | string | `"1"` |  |
 | backoffice.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
@@ -407,10 +474,9 @@ backoffice:
 | api.name | string | `"mzinga-api"` |  |
 | api.hostname | string | `""` | Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | api.replicas | int | `1` |  |
-| api.image | object | `{"registry":"newesissrl.azurecr.io","repository":"mzinga/payload/gh/api","tag":""}` | Image specification for MZinga api. |
+| api.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-api","tag":""}` | Image of the API. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/api`) until it is retired. |
 | api.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
 | api.publicURL | string | `""` |  |
-| api.api_key | string | `""` |  |
 | api.tolerations | list | `[]` |  |
 | api.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating api ingress resource. |
 | api.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
@@ -422,8 +488,7 @@ backoffice:
 | api.resources.requests.cpu | float | `0.5` |  |
 | api.resources.limits.memory | string | `"500Mi"` |  |
 | api.resources.limits.cpu | int | `1` |  |
-| api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS | string | `"organizations,projects,environments,assets"` |  |
-| api.customization.PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES | string | `""` | API keys: comma-separated roles whose users can enable, disable and change their own API key, e.g. `editor`. Empty (default): only admins manage API keys. Admins can always manage every user's key; a listed role only its own. A key works only while its user's "Enable API Key" is ticked. Set the same value in `backoffice.customization`. |
+| api.customization | object | `{}` | Environment of the api (ConfigMap), also used by `ws` and the dedicated scheduler. Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` when neither name is set here; set it to `null` to leave it out. |
 | api.otel_log_level | string | `""` |  |
 | api.otel_console_exporter | string | `"1"` |  |
 | api.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
@@ -441,25 +506,38 @@ backoffice:
 | restart.enabled | bool | `true` | Give api and backoffice a ServiceAccount with a Role that can only `get` and `patch` their own Deployments. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead. |
 | restart.serviceAccount.name | string | `""` | ServiceAccount to create. Defaults to `<release>-mzinga`. |
 | restart.serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images. |
+| migrations | object | `{"job":{"activeDeadlineSeconds":1800,"backoffLimit":1,"enabled":true,"imagePullSecrets":[],"resources":{},"serviceAccountName":"","tolerations":[]}}` | Startup migrations before an upgrade. See [Startup migrations](#startup-migrations). |
+| migrations.job.enabled | bool | `true` | Run the startup migrations in a pre-upgrade hook Job (Argo CD: PreSync) with the api image, before the new pods roll out. The pods run the same migrations at start, so turning it off is safe. |
+| migrations.job.activeDeadlineSeconds | int | `1800` | Seconds before the Job is stopped and the upgrade fails. |
+| migrations.job.backoffLimit | int | `1` | Retries of a failed run. |
+| migrations.job.serviceAccountName | string | `""` | ServiceAccount of the Job. Empty: the namespace's `default` ServiceAccount (the chart's own ServiceAccounts don't exist yet when Argo CD runs the hook for a first install). |
+| migrations.job.imagePullSecrets | list | `[]` | Image pull secrets of the Job, e.g. `[{name: acr-pull}]`, when the `default` ServiceAccount doesn't have them. |
+| migrations.job.tolerations | list | `[]` | Tolerations added to `api.tolerations`. |
 | events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
 | events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
 | events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |
-| ws.enabled | bool | `false` | Enable WebSocket deployment |
+| ws.enabled | bool | `false` | Enable the real-time (WebSocket) deployment: the api image with `MZINGA_MODE=realtime`. See [Real-time](#real-time). |
 | ws.name | string | `"mzinga-ws"` |  |
 | ws.hostname | string | `""` | Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
 | ws.replicas | int | `1` |  |
-| ws.image.repository | string | `"mzinga/payload/ws-service"` |  |
-| ws.image.tag | string | `""` |  |
-| ws.image.registry | string | `"newesissrl.azurecr.io"` |  |
-| ws.publicURL | string | `""` |  |
+| ws.image | object | `{"registry":"","repository":"","tag":""}` | Image. Empty fields use `api.image`. |
+| ws.collections | list | `[]` | Collections clients may subscribe to (`REALTIME_COLLECTIONS`). Empty: any collection the client can read. |
+| ws.defaultCollections | list | `["alerts"]` | Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`). `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`. |
+| ws.allowedOrigins | list | `[]` | Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`. Tokens and API keys work from any origin. |
+| ws.readDelayMs | int | `2000` | Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. |
+| ws.connectionLimits | object | `{"perClient":100,"requestsPerSecond":20}` | Limits per client IP address on the ws Ingress (ingress-nginx `limit-connections` and `limit-rps`; not applied with `exposure.type: gateway`). 0 turns a limit off. Clients behind one NAT or proxy share an address, so keep them generous. |
+| ws.connectionLimits.perClient | int | `100` | Open connections per client address. |
+| ws.connectionLimits.requestsPerSecond | int | `20` | Requests per second per client address (handshakes and long-polling requests; a WebSocket counts once). Bursts up to 5 times this are allowed. |
 | ws.tolerations | list | `[]` |  |
 | ws.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.class" | string | `"nginx"` |  |
 | ws.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
-| ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"100m"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"1m"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-read-timeout" | string | `"7200"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-send-timeout" | string | `"7200"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/affinity" | string | `"cookie"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/session-cookie-name" | string | `"mzinga-ws"` |  |
 | ws.affinity | object | `{}` | Affinities for MZinga websocket service |
 | ws.resources.requests.memory | string | `"250Mi"` |  |
 | ws.resources.requests.cpu | float | `0.5` |  |
@@ -497,7 +575,7 @@ backoffice:
 | sync.otel.disableTracing | string | `"0"` |  |
 | sync.otel.consoleExporter | string | `"1"` |  |
 | sync.otel.logLevel | string | `"debug"` |  |
-| sync.mzinga.apiKey | string | `""` |  |
+| sync.mzinga.apiKey | string | `""` | API client key of the sync service (Admin > API clients). Required with `sync.enabled`, unless `sync.existingSecret` is set. |
 | sync.repository.baseUrl | string | `"https://dev.azure.com/newesis/Code%20Name%20MZinga"` |  |
 | sync.repository.instancesUrl | string | `"/_apis/git/repositories/infrastructure/items?download=false&api-version=7.1-preview.1&scopePath=/__instances__/mzinga-prod.tfvars.json"` |  |
 | sync.repository.commitsUrl | string | `"/_apis/git/repositories/infrastructure/commits?searchCriteria.%24top=1&searchCriteria.itemVersion.version=main&api-version=7.1-preview.1"` |  |
@@ -528,7 +606,7 @@ backoffice:
 | zitadel_database.psql_host | string | `"postgresql-hl.zitadel"` |  |
 | zitadel_database.psql_port | string | `"5432"` |  |
 | zitadel_database.psql_postgres_user | string | `"postgres"` |  |
-| zitadel_database.psql_postgres_password | string | `"postgres"` |  |
+| zitadel_database.psql_postgres_password | string | `""` | Required when `zitadel_database.backup_enabled` is true. |
 | zitadel_database.debug | bool | `true` |  |
 | zitadel_database.tolerations | list | `[]` |  |
 | telemetry.tempo_service_name | string | `"tempo.monitoring"` |  |

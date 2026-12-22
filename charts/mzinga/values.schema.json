@@ -9,17 +9,20 @@
                     "description": "Affinities for MZinga api service",
                     "type": "object"
                 },
-                "api_key": {
-                    "type": "string"
-                },
                 "customization": {
                     "type": "object",
                     "properties": {
-                        "PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS": {
-                            "type": "string"
+                        "MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         },
-                        "PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES": {
-                            "type": "string"
+                        "PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         }
                     }
                 },
@@ -203,6 +206,24 @@
                 "customization": {
                     "type": "object",
                     "properties": {
+                        "MZINGA_PUBLIC_CUSTOM_ICON_SRC": {
+                            "type": "string"
+                        },
+                        "MZINGA_PUBLIC_CUSTOM_LOGO_SRC": {
+                            "type": "string"
+                        },
+                        "MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
                         "PAYLOAD_PUBLIC_CUSTOM_ICON_SRC": {
                             "type": "string"
                         },
@@ -210,13 +231,16 @@
                             "type": "string"
                         },
                         "PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS": {
-                            "type": "string"
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         },
                         "PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY": {
-                            "type": "string"
-                        },
-                        "PAYLOAD_PUBLIC_API_KEY_SELF_SERVICE_ROLES": {
-                            "type": "string"
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         }
                     }
                 },
@@ -403,40 +427,6 @@
         },
         "containerPort": {
             "type": "integer"
-        },
-        "copy_files_hook": {
-            "type": "object",
-            "properties": {
-                "azuredevops_pat": {
-                    "type": "string"
-                },
-                "debug": {
-                    "type": "boolean"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "tolerations": {
-                    "type": "array"
-                }
-            }
-        },
-        "cron_jobs": {
-            "type": "object",
-            "properties": {
-                "extensibility": {
-                    "type": "string"
-                },
-                "scheduler": {
-                    "type": "string"
-                },
-                "tolerations": {
-                    "type": "array"
-                }
-            }
         },
         "database": {
             "type": "object",
@@ -726,11 +716,50 @@
         "scheduler": {
             "type": "object",
             "properties": {
-                "debug": {
-                    "type": "boolean"
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "app",
+                        "dedicated",
+                        "off"
+                    ]
                 },
                 "name": {
                     "type": "string"
+                },
+                "intervalMs": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1000
+                },
+                "replicas": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "image": {
+                    "type": "object",
+                    "properties": {
+                        "repository": {
+                            "type": "string"
+                        },
+                        "tag": {
+                            "type": "string"
+                        },
+                        "registry": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "resources": {
+                    "type": "object"
+                },
+                "tolerations": {
+                    "type": "array"
+                },
+                "affinity": {
+                    "type": "object"
                 }
             }
         },
@@ -1186,7 +1215,7 @@
                     "type": "object"
                 },
                 "enabled": {
-                    "description": "Enable WebSocket deployment",
+                    "description": "Enable the real-time (WebSocket) deployment: the api image with MZINGA_MODE=realtime",
                     "type": "boolean"
                 },
                 "image": {
@@ -1200,6 +1229,48 @@
                         },
                         "tag": {
                             "type": "string"
+                        }
+                    },
+                    "description": "Image. Empty fields use api.image."
+                },
+                "collections": {
+                    "type": "array",
+                    "description": "Collections clients may subscribe to (REALTIME_COLLECTIONS). Empty: any collection the client can read.",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "defaultCollections": {
+                    "type": "array",
+                    "description": "Collections every socket is subscribed to when it connects (REALTIME_DEFAULT_COLLECTIONS).",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "allowedOrigins": {
+                    "type": "array",
+                    "description": "Origins whose session cookie is accepted when a socket connects (REALTIME_ALLOWED_ORIGINS).",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "readDelayMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Wait after each change before reading it, in milliseconds (REALTIME_READ_DELAY_MS)."
+                },
+                "connectionLimits": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Limits per client IP address on the ws Ingress (ingress-nginx). 0 turns a limit off.",
+                    "properties": {
+                        "perClient": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "requestsPerSecond": {
+                            "type": "integer",
+                            "minimum": 0
                         }
                     }
                 },
@@ -1229,6 +1300,12 @@
                                 },
                                 "nginx.ingress.kubernetes.io/proxy-send-timeout": {
                                     "type": "string"
+                                },
+                                "nginx.ingress.kubernetes.io/affinity": {
+                                    "type": "string"
+                                },
+                                "nginx.ingress.kubernetes.io/session-cookie-name": {
+                                    "type": "string"
                                 }
                             }
                         }
@@ -1241,9 +1318,6 @@
                     "type": "string"
                 },
                 "otel_log_level": {
-                    "type": "string"
-                },
-                "publicURL": {
                     "type": "string"
                 },
                 "replicas": {
@@ -1622,6 +1696,46 @@
                             "items": {
                                 "type": "object"
                             }
+                        }
+                    }
+                }
+            }
+        },
+        "migrations": {
+            "description": "Startup migrations before an upgrade.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "job": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "description": "Run the startup migrations in a pre-upgrade hook Job.",
+                            "type": "boolean"
+                        },
+                        "activeDeadlineSeconds": {
+                            "type": "integer",
+                            "minimum": 60
+                        },
+                        "backoffLimit": {
+                            "type": "integer",
+                            "minimum": 0
+                        },
+                        "serviceAccountName": {
+                            "type": "string"
+                        },
+                        "imagePullSecrets": {
+                            "type": "array",
+                            "items": {
+                                "type": "object"
+                            }
+                        },
+                        "tolerations": {
+                            "type": "array"
+                        },
+                        "resources": {
+                            "type": "object"
                         }
                     }
                 }

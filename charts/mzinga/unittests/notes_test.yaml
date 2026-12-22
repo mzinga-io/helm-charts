@@ -1,0 +1,67 @@
+suite: test NOTES.txt
+templates:
+  - templates/NOTES.txt
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: test-secret
+tests:
+  - it: should print no warning by default
+    asserts:
+      - notMatchRegexRaw:
+          pattern: WARNING
+
+  - it: should list role variables that are still set
+    set:
+      api.customization.PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES: admin
+      backoffice.customization.PAYLOAD_PUBLIC_ADDITIONAL_ROLES: author
+    asserts:
+      - matchRegexRaw:
+          pattern: "role variables are no longer read"
+      - matchRegexRaw:
+          pattern: "- api.customization.PAYLOAD_PUBLIC_ADMIN_PANEL_ROLES"
+      - matchRegexRaw:
+          pattern: "- backoffice.customization.PAYLOAD_PUBLIC_ADDITIONAL_ROLES"
+
+  - it: should ignore role variables set to an empty value
+    set:
+      api.customization.PAYLOAD_PUBLIC_CONTENT_WRITE_ROLES: ""
+    asserts:
+      - notMatchRegexRaw:
+          pattern: WARNING
+
+  - it: should list deprecated Zitadel variable names with their OIDC replacement
+    set:
+      api.customization.PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN: "true"
+      backoffice.customization.PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID: "123"
+    asserts:
+      - matchRegexRaw:
+          pattern: "api.customization.PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN: use MZINGA_PUBLIC_ENABLE_OIDC_PLUGIN"
+      - matchRegexRaw:
+          pattern: "backoffice.customization.PAYLOAD_PUBLIC_ZITADEL_CLIENT_ID: use MZINGA_PUBLIC_OIDC_CLIENT_ID"
+      - matchRegexRaw:
+          pattern: "OIDC_PROVIDER: zitadel"
+
+  - it: should print no Zitadel notice with the OIDC names
+    set:
+      api.customization.MZINGA_PUBLIC_OIDC_CLIENT_ID: "123"
+    asserts:
+      - notMatchRegexRaw:
+          pattern: NOTICE
+
+  - it: should warn when both names of a variable differ
+    set:
+      backoffice.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+      backoffice.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations
+    asserts:
+      - matchRegexRaw:
+          pattern: "backoffice.customization: MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS and PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS differ; Mzinga uses MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS"
+
+  - it: should not warn when both names have the same value
+    set:
+      api.customization.MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+      api.customization.PAYLOAD_PUBLIC_DISABLED_ENTITIES_SLUGS: collections
+    asserts:
+      - notMatchRegexRaw:
+          pattern: WARNING

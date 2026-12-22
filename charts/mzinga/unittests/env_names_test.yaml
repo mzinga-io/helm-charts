@@ -1,0 +1,61 @@
+suite: MZINGA_* variable names rendered by the chart
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/common-configMap.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: test-secret
+tests:
+  - it: should set the server URL and cookie domain with MZINGA_PUBLIC_ names
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_PUBLIC_SERVER_URL
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PAYLOAD_PUBLIC_SERVER_URL
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PAYLOAD_PUBLIC_COOKIE_DOMAIN
+          any: true
+
+  - it: should set the OIDC cookie name with the new name
+    template: templates/common-configMap.yaml
+    asserts:
+      - exists:
+          path: data.MZINGA_PUBLIC_OIDC_COOKIE_NAME
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_ZITADEL_COOKIE_NAME
+
+  - it: should leave the backoffice logo and icon to the Mzinga defaults
+    template: templates/backoffice-configMap.yaml
+    asserts:
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC
+      - notExists:
+          path: data.PAYLOAD_PUBLIC_CUSTOM_ICON_SRC
+      - notExists:
+          path: data.MZINGA_PUBLIC_CUSTOM_LOGO_SRC
+
+  - it: should pass a custom logo set in the release values
+    template: templates/backoffice-configMap.yaml
+    set:
+      backoffice.customization.MZINGA_PUBLIC_CUSTOM_LOGO_SRC: https://tenant.example.com/logo.svg
+    asserts:
+      - equal:
+          path: data.MZINGA_PUBLIC_CUSTOM_LOGO_SRC
+          value: https://tenant.example.com/logo.svg

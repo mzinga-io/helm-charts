@@ -1,4 +1,4 @@
-{{- if eq .Values.backoffice.customization.PAYLOAD_PUBLIC_DISABLE_LOCAL_STRATEGY "0" -}}
+{{- if eq (include "mzinga.localStrategy.disabled" .) "0" -}}
 apiVersion: batch/v1
 kind: Job
 metadata:

@@ -158,7 +158,9 @@ nodePool:
 
 ### Upgrading to chart 2.0
 
-Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 and apps 1.0.0 are the last 0.x releases renumbered, without changes, so that the three share the major version. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0-*` instead.
+Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 is chart 0.13.6 and apps 1.0.0 is apps 0.31.1, renumbered without changes so that the three share the major version: upgrading from 0.x to 1.0.0 changes nothing, and these steps apply from 1.x and from any 0.x release alike. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0` instead.
+
+**Support:** chart 2.x is the current line; chart 1.x receives security fixes only; chart 0.x receives no updates. See [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
 
 Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the database. Definitions are created and changed through the admin UI or the API; plain collections apply without a restart, and auth or upload collections show a restart prompt (or take `restart=true` on the API).
 

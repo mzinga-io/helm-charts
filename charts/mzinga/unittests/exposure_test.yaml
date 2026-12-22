@@ -11,12 +11,14 @@ release:
   name: mzinga
   namespace: mzinga
 tests:
-  - it: should expose api with an Ingress by default, including /metrics
+  - it: should expose api with an Ingress, including /metrics when publicMetrics is true
     templates:
       - templates/api.yaml
     documentSelector:
       path: kind
       value: Ingress
+    set:
+      exposure.publicMetrics: true
     asserts:
       - equal:
           path: spec.rules[0].host
@@ -28,14 +30,12 @@ tests:
           path: spec.rules[0].http.paths
           count: 2
 
-  - it: should keep /metrics off the Ingress when publicMetrics is false
+  - it: should keep /metrics off the Ingress by default
     templates:
       - templates/api.yaml
     documentSelector:
       path: kind
       value: Ingress
-    set:
-      exposure.publicMetrics: false
     asserts:
       - lengthEqual:
           path: spec.rules[0].http.paths
@@ -49,7 +49,6 @@ tests:
       - templates/api.yaml
     set:
       exposure.type: gateway
-      exposure.publicMetrics: false
       exposure.gateway.parentRefs:
         - name: example-gateway
           namespace: gateway-system
@@ -120,13 +119,13 @@ tests:
         example.com/route: ws
     asserts:
       - equal:
-          path: spec.rules[1].timeouts.request
+          path: spec.rules[0].timeouts.request
           value: 7200s
       - equal:
           path: metadata.annotations["example.com/route"]
           value: ws
       - equal:
-          path: spec.rules[1].backendRefs[0].port
+          path: spec.rules[0].backendRefs[0].port
           value: 3100
 
   - it: should render no Ingress or HTTPRoute for none

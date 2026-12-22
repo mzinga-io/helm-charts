@@ -3,3 +3,4 @@
 {{- include "mzinga.exposure.validate" . }}
 {{- include "mzinga.removed.validate" . }}
 {{- include "mzinga.scheduler.validate" . }}
+{{- include "mzinga.relay.validate" . }}

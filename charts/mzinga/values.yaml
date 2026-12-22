@@ -145,6 +145,46 @@ scheduler:
       cpu: 0.5
   tolerations: []
   affinity: {}
+
+# -- Outbox relay: the loop in Mzinga that delivers events to webhooks and RabbitMQ. See [Outbox relay](#outbox-relay).
+relay:
+  # -- Where the relay runs. `app`: in the api and backoffice pods (each event is still taken by one pod).
+  # `dedicated`: in a separate Deployment `relay.name` with the api image, and off everywhere else.
+  mode: app
+  name: mzinga-relay
+  # -- Replicas of the dedicated Deployment. More than one is safe and shares the work.
+  replicas: 1
+  # -- Image of the dedicated Deployment. Empty fields use `api.image`.
+  image:
+    repository: ""
+    tag: ""
+    registry: ""
+  resources:
+    requests:
+      memory: 250Mi
+      cpu: 0.1
+    limits:
+      memory: 500Mi
+      cpu: 0.5
+  tolerations: []
+  affinity: {}
+
+# -- Resources for the Prometheus Operator (its CRDs must be installed). See [Monitoring](#monitoring).
+monitoring:
+  # -- Labels of the PodMonitor and PrometheusRule, to match the selectors of your Prometheus, e.g. `release: kube-prometheus-stack`.
+  labels: {}
+  podMonitor:
+    # -- Create a PodMonitor that scrapes `/metrics` (port 8888) of every Mzinga pod.
+    enabled: false
+    interval: 30s
+  alerts:
+    # -- Create a PrometheusRule with alerts for events that were not delivered or wait too long. Needs mzinga-apps 2.1.
+    enabled: false
+    # -- `severity` label of the alerts.
+    severity: warning
+    # -- Age of the oldest waiting event that raises `MzingaEventsDelayed`, in seconds. With the default retries an event
+    # is delivered or given up within about 25 minutes: raise it with `OUTBOX_MAX_ATTEMPTS`.
+    oldestPendingSeconds: 1800
 common:
   # -- Name of the ConfigMap with the settings shared by api and backoffice.
   name: mzinga-common
@@ -525,9 +565,9 @@ rolloutOnEveryUpgrade: false
 exposure:
   # -- `ingress` (networking.k8s.io/v1 Ingress), `gateway` (Gateway API HTTPRoute) or `none`.
   type: ingress
-  # -- Route `/metrics` (port 8888) through the Ingress or HTTPRoute. Set to false to keep metrics
-  # reachable only inside the cluster.
-  publicMetrics: true
+  # -- Route `/metrics` (port 8888) through the Ingress or HTTPRoute. By default metrics are reachable
+  # only inside the cluster.
+  publicMetrics: false
   gateway:
     # -- Gateways the HTTPRoutes attach to, required when `type` is `gateway`. TLS is terminated on
     # the Gateway listener, e.g. `[{name: example-gateway, namespace: gateway-system, sectionName: https}]`.

@@ -42,6 +42,7 @@ spec:
           {{- include "mzinga.image" (dict "image" $image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
           ports:
             - containerPort: 3100
+            {{- include "mzinga.metrics.containerPort" . | nindent 12 }}
           # The same settings as the api pods, so documents read here are the ones the API returns.
           envFrom:
             - secretRef:
@@ -82,6 +83,7 @@ spec:
             {{- include "mzinga.dd_unified_tagging.env_variables" . | nindent 12 }}
             {{- include "mzinga.storage.env" . | nindent 12 }}
             {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- include "mzinga.metrics.env" . | nindent 12 }}
           {{- if .Values.ws.resources }}
           resources: {{- toYaml .Values.ws.resources | nindent 12 }}
           {{- end }}

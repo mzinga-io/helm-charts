@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.0.0](https://img.shields.io/badge/AppVersion-2.0.0-informational?style=flat-square)
+![Version: 2.0.0](https://img.shields.io/badge/Version-2.0.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.0.0](https://img.shields.io/badge/AppVersion-2.0.0-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -303,7 +303,6 @@ A value set under either name replaces the default; an empty string is kept as i
 api and backoffice run the same Mzinga server, so set access and SSO variables in **both** `api.customization` and `backoffice.customization`, with the same values. Variables starting with `MZINGA_PUBLIC_` (or the old `PAYLOAD_PUBLIC_`) are also sent to the browser (`env-config.js`): never put secrets in them. Details are in the "Roles and Access" section of the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#roles-and-access).
 
 ### Roles
-
 
 | Role | Can do | Admin panel |
 |---|---|---|

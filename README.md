@@ -1,9 +1,11 @@
-# MZinga Helm Charts
+# Mzinga Helm Charts
 
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/license/mit)
 
-Repository containing MZinga related helm charts.
+Helm charts for [Mzinga](https://github.com/mzinga-io), the open source Data API platform. The `mzinga` chart deploys a Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)) on Kubernetes.
+
+📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io) ([Helm chart](https://docs.mzinga.io/run/helm-chart)).
 
 ## Setup
 
@@ -30,10 +32,10 @@ If you had already added this repo earlier, run `helm repo update` to retrieve
 the latest versions of the packages.  You can then run `helm search repo
 mzingaio` to see the charts.
 
-To install the mzinga chart:
+To install the mzinga chart (chart 2.x has no default credentials: set `secret` at least, and see the chart documentation for the other values):
 
   ```console
-    helm install mzinga mzingaio/mzinga
+    helm install mzinga mzingaio/mzinga --set secret=[RANDOM_SECRET]
   ```
 
 To uninstall the chart:

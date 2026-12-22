@@ -2,7 +2,7 @@
 
 ![Version: 0.13.3](https://img.shields.io/badge/Version-0.13.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.0.0-beta.2](https://img.shields.io/badge/AppVersion-1.0.0--beta.2-informational?style=flat-square)
 
-A Helm chart for Kubernetes to deploy an MZinga instance.
+A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
 **Homepage:** <https://github.com/mzinga-io/mzinga-apps>
 
@@ -20,6 +20,19 @@ A Helm chart for Kubernetes to deploy an MZinga instance.
 ## Requirements
 
 Kubernetes: `>=1.25.0-0`
+
+## Overview
+
+Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally a MongoDB replica set, RabbitMQ and the sync service. Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
+
+📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io), in particular [Helm chart](https://docs.mzinga.io/run/helm-chart), [Upgrading to Apps 2.0](https://docs.mzinga.io/upgrading/upgrading-mzinga-apps-2.0) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
+
+```console
+helm repo add mzingaio https://mzinga-io.github.io/helm-charts
+helm install example mzingaio/mzinga --set secret=[RANDOM_SECRET] -f my-values.yaml
+```
+
+Chart 2.x needs mzinga-apps 2.x. Chart 1.x receives security fixes only; chart 0.x receives no updates.
 
 ## File storage
 
@@ -291,7 +304,6 @@ api and backoffice run the same Mzinga server, so set access and SSO variables i
 
 ### Roles
 
-Requires mzinga-apps 0.15.0 or later.
 
 | Role | Can do | Admin panel |
 |---|---|---|

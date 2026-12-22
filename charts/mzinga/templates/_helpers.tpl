@@ -552,10 +552,15 @@ default).
 {{- end -}}
 {{- end }}
 
-{{/* Deployments the rolling restart patches: api, backoffice, and ws when enabled. */}}
+{{/*
+Deployments the rolling restart patches: api, backoffice, and ws and the
+dedicated scheduler and relay when they are deployed.
+*/}}
 {{- define "mzinga.restart.deployments" -}}
 {{- $names := list .Values.api.name .Values.backoffice.name -}}
 {{- if .Values.ws.enabled -}}{{- $names = append $names .Values.ws.name -}}{{- end -}}
+{{- if eq (.Values.scheduler.mode | default "app") "dedicated" -}}{{- $names = append $names .Values.scheduler.name -}}{{- end -}}
+{{- if eq (.Values.relay.mode | default "app") "dedicated" -}}{{- $names = append $names .Values.relay.name -}}{{- end -}}
 {{- join "," $names -}}
 {{- end }}
 
@@ -604,6 +609,42 @@ Scheduled tasks loop (ST1). "workload" is "app" (api and backoffice) or
 {{- if not (has $mode (list "app" "dedicated" "off")) -}}
   {{- fail (printf "scheduler.mode must be app, dedicated or off, got %q" $mode) -}}
 {{- end -}}
+{{- end }}
+
+{{/*
+Outbox relay. "workload" is "app" (api and backoffice), "scheduler" or "relay"
+(the dedicated Deployments). With relay.mode app nothing is rendered, so
+events.config.OUTBOX_RELAY_ENABLED keeps working.
+*/}}
+{{- define "mzinga.relay.env" -}}
+{{- if eq (.context.Values.relay.mode | default "app") "dedicated" }}
+- name: OUTBOX_RELAY_ENABLED
+  value: {{ ternary "true" "false" (eq .workload "relay") | quote }}
+{{- end }}
+{{- end }}
+
+{{- define "mzinga.relay.validate" -}}
+{{- $mode := .Values.relay.mode | default "app" -}}
+{{- if not (has $mode (list "app" "dedicated")) -}}
+  {{- fail (printf "relay.mode must be app or dedicated, got %q" $mode) -}}
+{{- end -}}
+{{- if and (eq $mode "dedicated") (hasKey (.Values.events.config | default dict) "OUTBOX_RELAY_ENABLED") -}}
+  {{- fail "relay.mode dedicated sets OUTBOX_RELAY_ENABLED on every Deployment: remove it from events.config" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Port that serves only /metrics, never the public one. mzinga-apps before 2.1
+ignores METRICS_PORT.
+*/}}
+{{- define "mzinga.metrics.env" -}}
+- name: METRICS_PORT
+  value: "8888"
+{{- end }}
+
+{{- define "mzinga.metrics.containerPort" -}}
+- name: metrics
+  containerPort: 8888
 {{- end }}
 
 {{/*

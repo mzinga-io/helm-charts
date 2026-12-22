@@ -1,0 +1,36 @@
+{{- if .Values.monitoring.alerts.enabled }}
+{{- $alerts := .Values.monitoring.alerts }}
+{{- $selector := printf "{namespace=%q}" .Release.Namespace }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-mzinga-events
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    # Every pod reports the same outbox: aggregate with max, not sum.
+    - name: {{ .Release.Namespace }}-{{ .Release.Name }}-mzinga-events
+      rules:
+        - alert: MzingaEventsDead
+          expr: |-
+            max by (namespace) (mzinga_outbox_dead_events{{ $selector }})
+              > min by (namespace) (min_over_time(mzinga_outbox_dead_events{{ $selector }}[1h]))
+          for: 1m
+          labels:
+            severity: {{ $alerts.severity }}
+          annotations:
+            summary: "Mzinga gave up delivering events in {{ "{{ $labels.namespace }}" }}"
+            description: "{{ "{{ $value }}" }} events reached the maximum attempts, some in the last hour. Find the failing destination in the management API (GET /api/management/v1/deliveries?status=dead), fix it and replay them."
+        - alert: MzingaEventsDelayed
+          expr: max by (namespace) (mzinga_outbox_oldest_pending_age_seconds{{ $selector }}) > {{ int64 $alerts.oldestPendingSeconds }}
+          for: 5m
+          labels:
+            severity: {{ $alerts.severity }}
+          annotations:
+            summary: "Mzinga events wait too long for delivery in {{ "{{ $labels.namespace }}" }}"
+            description: "The oldest event has waited {{ "{{ $value | humanizeDuration }}" }}, longer than the retries take. Check that an outbox relay is running, and the load of its pods."
+{{- end }}

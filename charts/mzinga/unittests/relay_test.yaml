@@ -1,0 +1,135 @@
+suite: outbox relay
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/scheduler/deployment.yaml
+  - templates/relay/deployment.yaml
+  - templates/restart-rbac.yaml
+  - templates/validate.yaml
+  - templates/common-configMap.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: leaves the relay to api and backoffice by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "OUTBOX_RELAY_ENABLED")]
+        template: templates/api.yaml
+        documentIndex: 0
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "OUTBOX_RELAY_ENABLED")]
+        template: templates/backoffice.yaml
+        documentIndex: 0
+      - hasDocuments:
+          count: 0
+        template: templates/relay/deployment.yaml
+
+  - it: keeps events.config.OUTBOX_RELAY_ENABLED in app mode
+    set:
+      events.config.OUTBOX_RELAY_ENABLED: false
+    template: templates/api.yaml
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OUTBOX_RELAY_ENABLED
+            value: "false"
+          count: 1
+
+  - it: moves the relay to a dedicated Deployment
+    set:
+      relay.mode: dedicated
+      relay.replicas: 2
+      scheduler.mode: dedicated
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OUTBOX_RELAY_ENABLED
+            value: "false"
+        template: templates/api.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OUTBOX_RELAY_ENABLED
+            value: "false"
+        template: templates/backoffice.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OUTBOX_RELAY_ENABLED
+            value: "false"
+        template: templates/scheduler/deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/relay/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: mzinga-relay
+        template: templates/relay/deployment.yaml
+      - equal:
+          path: spec.selector.matchLabels.role
+          value: relay
+        template: templates/relay/deployment.yaml
+      - equal:
+          path: spec.replicas
+          value: 2
+        template: templates/relay/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OUTBOX_RELAY_ENABLED
+            value: "true"
+        template: templates/relay/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SCHEDULER_ENABLED
+            value: "false"
+        template: templates/relay/deployment.yaml
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^ghcr\.io/mzinga-io/mzinga-api:'
+        template: templates/relay/deployment.yaml
+
+  - it: restarts the dedicated Deployments with the others
+    set:
+      relay.mode: dedicated
+      scheduler.mode: dedicated
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MZINGA_RESTART_DEPLOYMENTS
+            value: mzinga-api,mzinga-bo,mzinga-scheduler,mzinga-relay
+        template: templates/api.yaml
+        documentIndex: 0
+      - equal:
+          path: rules[0].resourceNames
+          value: [mzinga-api, mzinga-bo, mzinga-scheduler, mzinga-relay]
+        template: templates/restart-rbac.yaml
+        documentIndex: 1
+
+  - it: refuses an unknown mode
+    set:
+      relay.mode: "off"
+    template: templates/validate.yaml
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses OUTBOX_RELAY_ENABLED next to a dedicated relay
+    set:
+      relay.mode: dedicated
+      events.config.OUTBOX_RELAY_ENABLED: true
+    template: templates/validate.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "remove it from events.config"

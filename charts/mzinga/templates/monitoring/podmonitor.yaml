@@ -1,0 +1,23 @@
+{{- if .Values.monitoring.podMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}-mzinga
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [mzinga, mzinga-frontend]
+      - key: role
+        operator: In
+        values: [api, backoffice, ws, scheduler, relay]
+  podMetricsEndpoints:
+    - port: metrics
+      interval: {{ .Values.monitoring.podMonitor.interval }}
+{{- end }}

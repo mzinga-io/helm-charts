@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.0.3](https://img.shields.io/badge/Version-2.0.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.0.1](https://img.shields.io/badge/AppVersion-2.0.1-informational?style=flat-square)
+![Version: 2.1.0](https://img.shields.io/badge/Version-2.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.1.0](https://img.shields.io/badge/AppVersion-2.1.0-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -32,7 +32,7 @@ helm repo add mzingaio https://mzinga-io.github.io/helm-charts
 helm install example mzingaio/mzinga --set secret=[RANDOM_SECRET] -f my-values.yaml
 ```
 
-Chart 2.x needs mzinga-apps 2.x. Chart 1.x receives security fixes only; chart 0.x receives no updates.
+Chart 2.x needs mzinga-apps 2.x. Charts 1.x and 0.x no longer receive updates, security fixes included.
 
 ## File storage
 
@@ -110,7 +110,7 @@ Upgrading rolls api, backoffice and sync once. Don't change the value of `secret
 
 ## Rolling restart
 
-With `restart.enabled` (default), the chart gives api and backoffice a ServiceAccount (`<release>-mzinga`) bound to a Role that can only `get` and `patch` the api and backoffice Deployments, and passes their names in `MZINGA_RESTART_DEPLOYMENTS`. Mzinga uses it for the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`: a rolling restart, like `kubectl rollout restart`. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead and no new one is created.
+With `restart.enabled` (default), the chart gives api and backoffice a ServiceAccount (`<release>-mzinga`) bound to a Role that can only `get` and `patch` the Mzinga Deployments (api, backoffice, and ws, the dedicated scheduler and the dedicated relay when they are deployed), and passes their names in `MZINGA_RESTART_DEPLOYMENTS`. Mzinga uses it for the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`: a rolling restart, like `kubectl rollout restart`. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead and no new one is created.
 
 Upgrading moves api and backoffice from the namespace's `default` ServiceAccount to the new one. If the Mzinga images are pulled with secrets attached to `default`, list them in `restart.serviceAccount.imagePullSecrets` (otherwise the new pods can't pull, and the rollout stops with the old pods still running). Set `restart.enabled: false` to keep the old behaviour: the button restarts only the pod that served the request.
 
@@ -173,7 +173,7 @@ nodePool:
 
 Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 is chart 0.13.6 and apps 1.0.0 is apps 0.31.1, renumbered without changes so that the three share the major version: upgrading from 0.x to 1.0.0 changes nothing, and these steps apply from 1.x and from any 0.x release alike. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0` instead.
 
-**Support:** chart 2.x is the current line; chart 1.x receives security fixes only; chart 0.x receives no updates. See [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
+**Support:** chart 2.x is the current line; charts 1.x and 0.x no longer receive updates, security fixes included. See [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
 
 Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the database. Definitions are created and changed through the admin UI or the API; plain collections apply without a restart, and auth or upload collections show a restart prompt (or take `restart=true` on the API).
 
@@ -223,6 +223,38 @@ Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron sch
 
 `scheduler.intervalMs` sets how often the loop looks for due tasks (default 60 seconds).
 
+## Outbox relay
+
+The relay is the loop that delivers events from the outbox to webhooks and RabbitMQ; see "Guaranteed delivery (outbox)" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#guaranteed-delivery-outbox). `relay.mode` selects where it runs:
+
+- `app` (default): in the api and backoffice pods, and in the scheduler pods when `scheduler.mode` is `dedicated`. Each event is taken by one pod.
+- `dedicated`: in a separate Deployment (`relay.name`, the api image, no Service), with the relay turned off everywhere else. Use it when many deliveries or slow destinations take resources from the pods that serve requests.
+
+With `dedicated`, events wait in the outbox while no relay pod runs, and are delivered when it's back. Don't set `OUTBOX_RELAY_ENABLED` in `events.config`: the chart sets it.
+
+## Monitoring
+
+Every Mzinga pod serves Prometheus metrics on port 8888 (`/metrics`), reachable only inside the cluster. With mzinga-apps 2.1 or later they include the state of the outbox: see "Metrics" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#metrics).
+
+With the [Prometheus Operator](https://prometheus-operator.dev/), the chart can create the scrape configuration and the alerts. Both are off by default:
+
+```yaml
+monitoring:
+  labels:
+    release: kube-prometheus-stack # what your Prometheus selects
+  podMonitor:
+    enabled: true
+  alerts:
+    enabled: true
+```
+
+| Alert | Raised when | What to do |
+|---|---|---|
+| `MzingaEventsDead` | In the last hour, events reached the maximum attempts and are no longer retried | Fix the destination, then replay them with the management API |
+| `MzingaEventsDelayed` | The oldest waiting event is older than `monitoring.alerts.oldestPendingSeconds` (30 minutes) for 5 minutes | Check that a relay is running |
+
+`MzingaEventsDead` resolves an hour after the last failure, also when the events weren't replayed. The alerts select metrics by the `namespace` label, which the PodMonitor adds; without the PodMonitor, make sure that your scrape configuration does.
+
 ## Real-time
 
 `ws.enabled: true` deploys the real-time service: the api image with `MZINGA_MODE=realtime`, on the `ws` hostname. It serves only WebSockets ([Socket.IO](https://socket.io/docs/v4/)), probes and metrics; see "Deployment modes" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#deployment-modes) for the client protocol.
@@ -266,7 +298,6 @@ publicServerURL: https://admin.example.com   # backoffice public URL
 ```yaml
 exposure:
   type: gateway
-  publicMetrics: false
   gateway:
     parentRefs:
       - name: example-gateway
@@ -283,7 +314,7 @@ With `gateway`:
 - TLS is terminated on the Gateway listener; certificates aren't managed by this chart. The Gateway must allow routes from the release namespace (`allowedRoutes`).
 - The `ingress.annotations` settings (ingress-nginx body size and timeouts) don't apply. Set request size limits and timeouts with your Gateway implementation's policies, or with `<workload>.httpRoute.timeouts` where the implementation supports them.
 
-`exposure.publicMetrics` (default `true`) routes `/metrics` (port 8888) through the Ingress or HTTPRoute. Set it to `false` to keep metrics inside the cluster; the Services still expose port 8888 for in-cluster scraping.
+Metrics stay inside the cluster by default. `exposure.publicMetrics: true` routes `/metrics` (port 8888) through the Ingress or HTTPRoute; protect it there. mzinga-apps before 2.1 doesn't use port 8888: use this chart version with the images it ships.
 
 ## Variable names
 
@@ -446,6 +477,16 @@ backoffice:
 | scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |
 | scheduler.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability. |
 | scheduler.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
+| relay | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"mode":"app","name":"mzinga-relay","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Outbox relay: the loop in Mzinga that delivers events to webhooks and RabbitMQ. See [Outbox relay](#outbox-relay). |
+| relay.mode | string | `"app"` | Where the relay runs. `app`: in the api and backoffice pods (each event is still taken by one pod). `dedicated`: in a separate Deployment `relay.name` with the api image, and off everywhere else. |
+| relay.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe and shares the work. |
+| relay.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
+| monitoring | object | `{"alerts":{"enabled":false,"oldestPendingSeconds":1800,"severity":"warning"},"labels":{},"podMonitor":{"enabled":false,"interval":"30s"}}` | Resources for the Prometheus Operator (its CRDs must be installed). See [Monitoring](#monitoring). |
+| monitoring.labels | object | `{}` | Labels of the PodMonitor and PrometheusRule, to match the selectors of your Prometheus, e.g. `release: kube-prometheus-stack`. |
+| monitoring.podMonitor.enabled | bool | `false` | Create a PodMonitor that scrapes `/metrics` (port 8888) of every Mzinga pod. |
+| monitoring.alerts.enabled | bool | `false` | Create a PrometheusRule with alerts for events that were not delivered or wait too long. Needs mzinga-apps 2.1. |
+| monitoring.alerts.severity | string | `"warning"` | `severity` label of the alerts. |
+| monitoring.alerts.oldestPendingSeconds | int | `1800` | Age of the oldest waiting event that raises `MzingaEventsDelayed`, in seconds. With the default retries an event is delivered or given up within about 25 minutes: raise it with `OUTBOX_MAX_ATTEMPTS`. |
 | common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
 | backoffice.name | string | `"mzinga-bo"` |  |
 | backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
@@ -611,9 +652,9 @@ backoffice:
 | telemetry.tempo_service_name | string | `"tempo.monitoring"` |  |
 | telemetry.exporter_otlp_endpoint | string | `"http://opentelemetry-collector-mzinga.monitoring:4318"` |  |
 | rolloutOnEveryUpgrade | bool | `false` | Recreate every pod on every upgrade, even when nothing changed (the chart's former behaviour). Otherwise pods restart only when their spec or their ConfigMaps change. |
-| exposure | object | `{"gateway":{"annotations":{},"labels":{},"parentRefs":[]},"publicMetrics":true,"type":"ingress"}` | How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster. |
+| exposure | object | `{"gateway":{"annotations":{},"labels":{},"parentRefs":[]},"publicMetrics":false,"type":"ingress"}` | How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster. |
 | exposure.type | string | `"ingress"` | `ingress` (networking.k8s.io/v1 Ingress), `gateway` (Gateway API HTTPRoute) or `none`. |
-| exposure.publicMetrics | bool | `true` | Route `/metrics` (port 8888) through the Ingress or HTTPRoute. Set to false to keep metrics reachable only inside the cluster. |
+| exposure.publicMetrics | bool | `false` | Route `/metrics` (port 8888) through the Ingress or HTTPRoute. By default metrics are reachable only inside the cluster. |
 | exposure.gateway.parentRefs | list | `[]` | Gateways the HTTPRoutes attach to, required when `type` is `gateway`. TLS is terminated on the Gateway listener, e.g. `[{name: example-gateway, namespace: gateway-system, sectionName: https}]`. |
 | exposure.gateway.labels | object | `{}` | Labels for every HTTPRoute. |
 | exposure.gateway.annotations | object | `{}` | Annotations for every HTTPRoute. |

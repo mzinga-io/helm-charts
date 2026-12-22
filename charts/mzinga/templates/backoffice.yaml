@@ -38,6 +38,7 @@ spec:
           {{- include "mzinga.image" (dict "image" .Values.backoffice.image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
           ports:
             - containerPort: {{ .Values.containerPort | default 3000 }}
+            {{- include "mzinga.metrics.containerPort" . | nindent 12 }}
           envFrom:
             - secretRef:
                 name: {{ .Values.database.secretRef }}
@@ -69,6 +70,8 @@ spec:
             {{- include "mzinga.storage.env" . | nindent 12 }}
             {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.restart.env" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.relay.env" (dict "workload" "app" "context" $)) }}{{ . | nindent 12 }}{{- end }}
+            {{- include "mzinga.metrics.env" . | nindent 12 }}
             {{- include "mzinga.scheduler.env" (dict "workload" "app" "context" $) | nindent 12 }}
           {{- if .Values.backoffice.resources }}
           resources: {{- toYaml .Values.backoffice.resources | nindent 12 }}

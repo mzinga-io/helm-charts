@@ -763,6 +763,88 @@
                 }
             }
         },
+        "relay": {
+            "description": "Outbox relay: the loop that delivers events.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "app",
+                        "dedicated"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "replicas": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "image": {
+                    "type": "object",
+                    "properties": {
+                        "repository": {
+                            "type": "string"
+                        },
+                        "tag": {
+                            "type": "string"
+                        },
+                        "registry": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "resources": {
+                    "type": "object"
+                },
+                "tolerations": {
+                    "type": "array"
+                },
+                "affinity": {
+                    "type": "object"
+                }
+            }
+        },
+        "monitoring": {
+            "description": "Resources for the Prometheus Operator.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "labels": {
+                    "type": "object"
+                },
+                "podMonitor": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "interval": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "alerts": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean"
+                        },
+                        "severity": {
+                            "type": "string"
+                        },
+                        "oldestPendingSeconds": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                }
+            }
+        },
         "secret": {
             "type": "string"
         },

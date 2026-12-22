@@ -14,7 +14,7 @@ imagePullSecrets:
 ---
 {{- end }}
 # Rolling restart from Mzinga (decision AO2): only get and patch, only the
-# api and backoffice Deployments.
+# Mzinga Deployments.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

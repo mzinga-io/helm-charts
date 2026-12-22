@@ -1,0 +1,86 @@
+suite: metrics and alerts
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/ws.yaml
+  - templates/scheduler/deployment.yaml
+  - templates/relay/deployment.yaml
+  - templates/monitoring/podmonitor.yaml
+  - templates/monitoring/prometheusrule.yaml
+  - templates/common-configMap.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/ws-configMap.yaml
+release:
+  name: mzinga
+  namespace: example
+set:
+  secret: example-secret
+tests:
+  - it: serves metrics on their own port in every Mzinga pod
+    set:
+      ws.enabled: true
+      scheduler.mode: dedicated
+      relay.mode: dedicated
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+      - templates/ws.yaml
+      - templates/scheduler/deployment.yaml
+      - templates/relay/deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: METRICS_PORT
+            value: "8888"
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: metrics
+            containerPort: 8888
+
+  - it: creates no Prometheus Operator resources by default
+    templates:
+      - templates/monitoring/podmonitor.yaml
+      - templates/monitoring/prometheusrule.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates the PodMonitor and the alerts when enabled
+    set:
+      monitoring.labels.release: example-prometheus
+      monitoring.podMonitor.enabled: true
+      monitoring.alerts.enabled: true
+      monitoring.alerts.severity: critical
+      monitoring.alerts.oldestPendingSeconds: 3600
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: example-prometheus
+        template: templates/monitoring/podmonitor.yaml
+      - equal:
+          path: spec.podMetricsEndpoints[0].port
+          value: metrics
+        template: templates/monitoring/podmonitor.yaml
+      - equal:
+          path: metadata.labels.release
+          value: example-prometheus
+        template: templates/monitoring/prometheusrule.yaml
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'mzinga_outbox_dead_events\{namespace="example"\}'
+        template: templates/monitoring/prometheusrule.yaml
+      - matchRegex:
+          path: spec.groups[0].rules[1].expr
+          pattern: '> 3600$'
+        template: templates/monitoring/prometheusrule.yaml
+      - equal:
+          path: spec.groups[0].rules[1].labels.severity
+          value: critical
+        template: templates/monitoring/prometheusrule.yaml

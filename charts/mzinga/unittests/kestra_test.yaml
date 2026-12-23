@@ -30,6 +30,11 @@ tests:
     asserts:
       - matchRegex: {path: 'data["application.yaml"]', pattern: 'password: \$\{KESTRA_DB_PASSWORD\}'}
       - matchRegex: {path: 'data["application.yaml"]', pattern: 'password: \$\{KESTRA_API_PASSWORD\}'}
+  - it: serves no web pages of Kestra
+    template: kestra/configMap.yaml
+    set: {kestra.enabled: true}
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'webserver: \{ui: \{enabled: false\}\}'}
   - it: keeps pipeline requests away from internal addresses
     template: kestra/configMap.yaml
     set: {kestra.enabled: true}

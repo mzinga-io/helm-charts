@@ -29,6 +29,8 @@ data:
       tasks:
         http:
           denied-list: {{- toYaml .Values.kestra.http.deniedAddresses | nindent 12 }}
+      # Mzinga uses the API only.
+      webserver: {ui: {enabled: false}}
       tutorial-flows: {enabled: false}
       ai: {enabled: false}
       anonymous-usage-report: {enabled: false}

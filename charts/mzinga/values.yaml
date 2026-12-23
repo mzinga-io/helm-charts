@@ -143,6 +143,12 @@ mongodb:
   affinity: {}
   nodeSelector: {}
   tolerations: []
+  networkPolicy:
+    # -- Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise.
+    enabled: true
+    # -- Other clients to let in, as NetworkPolicy peers, e.g.
+    # `[{podSelector: {matchLabels: {app: my-app}}}]`.
+    extraFrom: []
 # -- Single RabbitMQ installed with the chart, for minimal setups, tests and small volumes. For anything else use a
 # RabbitMQ managed by an operator or a managed service. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq).
 rabbitmq:
@@ -172,6 +178,12 @@ rabbitmq:
   affinity: {}
   nodeSelector: {}
   tolerations: []
+  networkPolicy:
+    # -- Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise.
+    enabled: true
+    # -- Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g.
+    # `[{podSelector: {matchLabels: {app: my-app}}}]`.
+    extraFrom: []
 first_user_hook:
   name: mzinga-first-user
   debug: false

@@ -171,6 +171,23 @@ rabbitmq:
 - **Startup migrations** run in the pods, not in the hook Job, because the database may not exist yet when the hook runs.
 - **MongoDB's licence:** the `mongo` image is MongoDB Community Server, under the [SSPL](https://www.mongodb.com/legal/licensing/server-side-public-license), which is not an OSI-approved open source licence. The chart only refers to the image; nothing is pulled unless you enable it.
 
+### Network policies
+
+The chart comes with [NetworkPolicies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) for the MongoDB and RabbitMQ it installs, on by default: only Mzinga, and the clients you add, can connect to them. **We recommend a cluster whose network plugin enforces them** (for example Cilium or Calico). They are not required: without that support, Kubernetes accepts them, they have no effect, and everything works the same.
+
+On a cluster that enforces them, let your own clients in, for example a service that consumes events:
+
+```yaml
+rabbitmq:
+  networkPolicy:
+    extraFrom:
+      - podSelector: {matchLabels: {app: my-consumer}}
+```
+
+Set `mongodb.networkPolicy.enabled` or `rabbitmq.networkPolicy.enabled` to `false` to manage the rules yourself.
+
+### Restore a backup
+
 To restore a dump of the bundled MongoDB, scale the Mzinga Deployments to zero first, then run `restore.sh` in a Job made from the backup CronJob. Without a file name it lists the dumps.
 
 ```console
@@ -541,7 +558,7 @@ backoffice:
 | database.cron_jobs.restore | string | `"mzinga-db-restore-job"` |  |
 | database.cron_jobs.scheduled_hour | int | `2` |  |
 | database.cron_jobs.tolerations | list | `[]` |  |
-| mongodb | object | `{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"0 2 * * *","size":"8Gi","storageClassName":""},"enabled":false,"existingAppSecret":"","existingSecret":"","image":{"registry":"docker.io","repository":"mongo","tag":""},"imagePullSecrets":[],"name":"mongodb","nodeSelector":{},"persistence":{"size":"8Gi","storageClassName":""},"replicas":3,"resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"400Mi"}},"tolerations":[]}` | MongoDB replica set installed with the chart, for minimal setups, tests and small volumes. For anything else use a MongoDB managed by an operator or a managed service, through `database`. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
+| mongodb | object | `{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"0 2 * * *","size":"8Gi","storageClassName":""},"enabled":false,"existingAppSecret":"","existingSecret":"","image":{"registry":"docker.io","repository":"mongo","tag":""},"imagePullSecrets":[],"name":"mongodb","networkPolicy":{"enabled":true,"extraFrom":[]},"nodeSelector":{},"persistence":{"size":"8Gi","storageClassName":""},"replicas":3,"resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"400Mi"}},"tolerations":[]}` | MongoDB replica set installed with the chart, for minimal setups, tests and small volumes. For anything else use a MongoDB managed by an operator or a managed service, through `database`. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
 | mongodb.enabled | bool | `false` | Install MongoDB. `database.serviceURI`, `database.secretRef` and `database.backup_enabled` are then ignored. |
 | mongodb.image.tag | string | `""` | Empty: the subchart's `appVersion`. |
 | mongodb.replicas | int | `3` | Members of the replica set: 3, or 1 for a test on a single node. Can grow from 1 to 3, not shrink. |
@@ -552,12 +569,16 @@ backoffice:
 | mongodb.backup.enabled | bool | `true` | Daily `mongodump` to a volume of its own, in the same cluster. Copy it elsewhere if you need it to survive the cluster. |
 | mongodb.backup.keep | int | `7` | Number of dumps kept. |
 | mongodb.affinity | object | `{}` | Empty: members prefer different nodes and zones. |
-| rabbitmq | object | `{"affinity":{},"config":"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n","enabled":false,"existingSecret":"","image":{"registry":"docker.io","repository":"rabbitmq","tag":""},"imagePullSecrets":[],"name":"rabbitmq","nodeSelector":{},"persistence":{"size":"4Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]}` | Single RabbitMQ installed with the chart, for minimal setups, tests and small volumes. For anything else use a RabbitMQ managed by an operator or a managed service. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
+| mongodb.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
+| mongodb.networkPolicy.extraFrom | list | `[]` | Other clients to let in, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
+| rabbitmq | object | `{"affinity":{},"config":"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n","enabled":false,"existingSecret":"","image":{"registry":"docker.io","repository":"rabbitmq","tag":""},"imagePullSecrets":[],"name":"rabbitmq","networkPolicy":{"enabled":true,"extraFrom":[]},"nodeSelector":{},"persistence":{"size":"4Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]}` | Single RabbitMQ installed with the chart, for minimal setups, tests and small volumes. For anything else use a RabbitMQ managed by an operator or a managed service. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
 | rabbitmq.enabled | bool | `false` | Install RabbitMQ and set `RABBITMQ_URL` for Mzinga. |
 | rabbitmq.image.tag | string | `""` | Empty: the subchart's `appVersion`. |
 | rabbitmq.existingSecret | string | `""` | Secret with `username`, `password` and `url` (`amqp://<username>:<password>@<name>:5672`). Empty: `<name>-app`, created when missing. RabbitMQ reads the user only at its first start. |
 | rabbitmq.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
 | rabbitmq.config | string | `"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n"` | Lines added to `rabbitmq.conf`. Publishers wait above the memory limit; keep it well below `resources.limits.memory`. |
+| rabbitmq.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
+| rabbitmq.networkPolicy.extraFrom | list | `[]` | Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
 | first_user_hook.name | string | `"mzinga-first-user"` |  |
 | first_user_hook.debug | bool | `false` |  |
 | first_user_hook.tolerations | list | `[]` |  |

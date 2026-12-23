@@ -75,3 +75,19 @@ tests:
     set: {rabbitmq.enabled: true, credentials.env.RABBITMQ_URL: x}
     asserts:
       - failedTemplate: {errorMessage: "rabbitmq.enabled sets RABBITMQ_URL: remove it from credentials.env"}
+  - it: lets only Mzinga reach MongoDB, and the clients that are added
+    template: charts/mongodb/templates/networkpolicy.yaml
+    set: {mongodb.enabled: true, mongodb.networkPolicy.extraFrom: [{podSelector: {matchLabels: {app: mine}}}]}
+    asserts:
+      - lengthEqual: {path: "spec.ingress[0].from", count: 4}
+      - contains: {path: "spec.ingress[0].from", content: {podSelector: {matchLabels: {app: mine}}}}
+  - it: opens RabbitMQ's management port only to added clients
+    template: charts/rabbitmq/templates/networkpolicy.yaml
+    set: {rabbitmq.enabled: true}
+    asserts:
+      - equal: {path: "spec.ingress[*].ports[*].port", value: 5672}
+  - it: leaves the network policies out when they are turned off
+    template: charts/mongodb/templates/networkpolicy.yaml
+    set: {mongodb.enabled: true, mongodb.networkPolicy.enabled: false}
+    asserts:
+      - hasDocuments: {count: 0}

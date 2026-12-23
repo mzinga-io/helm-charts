@@ -22,3 +22,9 @@ config: |
 affinity: {}
 nodeSelector: {}
 tolerations: []
+networkPolicy:
+  # -- Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise.
+  enabled: true
+  # -- Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g.
+  # `[{podSelector: {matchLabels: {app: my-app}}}]`.
+  extraFrom: []

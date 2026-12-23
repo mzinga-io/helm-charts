@@ -1,0 +1,119 @@
+{{- if and .Values.kestra.enabled .Values.kestra.postgresql.enabled }}
+{{- $p := .Values.kestra.postgresql }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $p.name }}
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+spec:
+  selector: {{- include "mzinga.kestra.labels" (dict "role" "postgresql") | nindent 4 }}
+  ports:
+    - {name: postgresql, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $p.name }}
+  labels: {{- include "mzinga.kestra.labels" (dict "role" "postgresql") | nindent 4 }}
+spec:
+  serviceName: {{ $p.name }}
+  replicas: 1
+  selector:
+    matchLabels: {{- include "mzinga.kestra.labels" (dict "role" "postgresql") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "mzinga.kestra.labels" (dict "role" "postgresql") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+      {{- include "mzinga.affinity" (dict "affinity" $p.affinity "context" $) | nindent 6 }}
+      {{- include "mzinga.tolerations" (dict "tolerations" $p.tolerations "context" $) | nindent 6 }}
+      containers:
+        - name: postgresql
+          {{- include "mzinga.image" (dict "image" $p.image "context" $) | nindent 10 }}
+          ports:
+            - {name: postgresql, containerPort: 5432}
+          env:
+            - {name: POSTGRES_USER, value: kestra}
+            - {name: POSTGRES_DB, value: kestra}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: postgres-password}}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {{- toYaml $p.resources | nindent 12 }}
+          startupProbe:
+            exec: {command: [pg_isready, -U, kestra, -d, kestra, -h, 127.0.0.1]}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec: {command: [pg_isready, -U, kestra, -d, kestra, -h, 127.0.0.1]}
+            periodSeconds: 10
+          livenessProbe:
+            exec: {command: [pg_isready, -U, kestra, -d, kestra, -h, 127.0.0.1]}
+            periodSeconds: 30
+            failureThreshold: 5
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: run, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: run, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $p.persistence.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ $p.persistence.size }}}}
+{{- if $p.backup.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $p.name }}-backup
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+spec:
+  schedule: {{ $p.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: {{- include "mzinga.kestra.labels" (dict "role" "postgresql-backup") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: {type: RuntimeDefault}}
+          {{- include "mzinga.affinity" (dict "affinity" $p.affinity "context" $) | nindent 10 }}
+          {{- include "mzinga.tolerations" (dict "tolerations" $p.tolerations "context" $) | nindent 10 }}
+          containers:
+            - name: backup
+              {{- include "mzinga.image" (dict "image" $p.image "context" $) | nindent 14 }}
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  f=/backups/kestra-$(date -u +%Y%m%dT%H%M%SZ).dump
+                  pg_dump -h {{ $p.name }} -U kestra -d kestra -Fc -f "$f.part"
+                  pg_restore --list "$f.part" >/dev/null
+                  mv "$f.part" "$f"
+                  ls -1 /backups/kestra-*.dump | sort -r | tail -n +{{ add1 $p.backup.keep }} | xargs -r rm -f --
+                  ls -l /backups
+              env:
+                - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: postgres-password}}}
+              securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+              volumeMounts:
+                - {name: backups, mountPath: /backups, subPath: kestra/backups}
+          volumes:
+            - name: backups
+              persistentVolumeClaim: {claimName: {{ .Values.tenant.name }}-pvc-{{ .Values.tenant.tier }}}
+{{- end }}
+{{- end }}

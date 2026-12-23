@@ -1,4 +1,4 @@
-// Creates the Secrets of the bundled MongoDB and RabbitMQ, only when they are missing.
+// Creates the Secrets of the bundled MongoDB, RabbitMQ and Kestra, only when they are missing.
 // SECRETS: JSON list of { name, kind, ... }. Values are never logged.
 const crypto = require("crypto");
 const fs = require("fs");
@@ -15,6 +15,15 @@ const contents = {
     const secret = password();
     return { username: "mzinga", password: secret, url: `amqp://mzinga:${secret}@${host}:5672` };
   },
+  // Kestra asks for at least one capital letter and one digit.
+  kestra: ({ username }) => ({
+    username,
+    password: `K1${password()}`,
+    "postgres-password": password(),
+    "mzinga-api-key": `mzk_${crypto.randomBytes(32).toString("base64url")}`,
+  }),
+  // Filled later by Mzinga.
+  empty: () => ({}),
 };
 
 const create = (secret) =>

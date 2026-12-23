@@ -5,3 +5,4 @@
 {{- include "mzinga.scheduler.validate" . }}
 {{- include "mzinga.relay.validate" . }}
 {{- include "mzinga.bundled.validate" . }}
+{{- include "mzinga.kestra.validate" . }}

@@ -1,0 +1,121 @@
+{{- if .Values.kestra.enabled }}
+{{- $k := .Values.kestra }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $k.name }}
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+automountServiceAccountToken: false
+{{- with $k.imagePullSecrets }}
+imagePullSecrets: {{- toYaml . | nindent 2 }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $k.name }}
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+spec:
+  selector: {{- include "mzinga.kestra.labels" (dict "role" "kestra") | nindent 4 }}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $k.name }}
+  labels:
+    {{- include "mzinga.kestra.labels" (dict "role" "kestra") | nindent 4 }}
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "mzinga.kestra.labels" (dict "role" "kestra") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "mzinga.kestra.labels" (dict "role" "kestra") | nindent 8 }}
+      annotations:
+        checksum/kestra: {{ include (print $.Template.BasePath "/kestra/configMap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ $k.name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ $k.terminationGracePeriodSeconds }}
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      {{- include "mzinga.affinity" (dict "affinity" $k.affinity "context" $) | nindent 6 }}
+      {{- include "mzinga.tolerations" (dict "tolerations" $k.tolerations "context" $) | nindent 6 }}
+      initContainers:
+        # Kestra stops when it can't reach its database. -U: the image has no name for this user ID.
+        - name: wait-for-database
+          {{- include "mzinga.image" (dict "image" $k.postgresql.image "context" $) | nindent 10 }}
+          command: [/bin/sh, -c, 'until pg_isready -q -t 5 -U kestra -h "$0" -p "$1"; do echo "waiting for PostgreSQL at $0:$1"; sleep 2; done']
+          args: {{ if $k.postgresql.enabled }}[{{ $k.postgresql.name | quote }}, "5432"]{{ else }}[{{ $k.externalDatabase.host | quote }}, {{ $k.externalDatabase.port | quote }}]{{ end }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: kestra
+          {{- include "mzinga.image" (dict "image" $k.image "context" $) | nindent 10 }}
+          args:
+            - server
+            - standalone
+            - --config=/etc/config/application.yaml
+            - --worker-thread={{ $k.workerThreads }}
+            - --no-tutorials
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: management, containerPort: 8081}
+          envFrom:
+            # SECRET_* values, each one base64-encoded once more: what Kestra's secret() reads.
+            - secretRef: {name: {{ include "mzinga.kestra.credentialsSecret" . }}, optional: true}
+          env:
+            - {name: JAVA_OPTS, value: {{ $k.javaOpts | quote }}}
+            {{- if $k.postgresql.enabled }}
+            - {name: KESTRA_DB_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: postgres-password}}}
+            {{- else }}
+            - {name: KESTRA_DB_PASSWORD, valueFrom: {secretKeyRef: {name: {{ $k.externalDatabase.existingSecret }}, key: {{ $k.externalDatabase.passwordKey }}}}}
+            {{- end }}
+            - {name: KESTRA_API_USERNAME, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: username}}}
+            - {name: KESTRA_API_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: password}}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {{- toYaml $k.resources | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /health/readiness, port: management}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health/readiness, port: management}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/liveness, port: management}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - {name: config, mountPath: /etc/config, readOnly: true}
+            - {name: storage, mountPath: /storage, subPath: kestra/storage}
+            - {name: tmp, mountPath: /tmp}
+            {{- if include "mzinga.kestra.databaseCa" . }}
+            - {name: database-ca, mountPath: /etc/database-ca, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: {name: {{ $k.name }}}
+        # On the tenant claim (ReadWriteMany): two Kestra pods overlap during a rolling restart.
+        - name: storage
+          persistentVolumeClaim: {claimName: {{ .Values.tenant.name }}-pvc-{{ .Values.tenant.tier }}}
+        - name: tmp
+          emptyDir: {}
+        {{- with (include "mzinga.kestra.databaseCa" .) }}
+        - name: database-ca
+          secret: {secretName: {{ . }}, items: [{key: {{ $k.externalDatabase.caSecret.key }}, path: ca.crt}]}
+        {{- end }}
+{{- end }}

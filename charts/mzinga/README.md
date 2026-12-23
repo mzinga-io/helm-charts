@@ -223,6 +223,7 @@ To use a Secret of your own, set `kestra.existingSecret`. Its keys:
 | `username` | An email address |
 | `password` | At least 8 characters, with a capital letter and a digit |
 | `mzinga-api-key` | At least 16 characters; Kestra's calls to Mzinga use it |
+| `encryption-key` | 32 random bytes in base64 (`openssl rand -base64 32`). Tokens that a run receives are stored encrypted with it: keep it, or older runs can't be read |
 | `postgres-password` | Only for the PostgreSQL installed by the chart |
 
 ### An existing PostgreSQL
@@ -641,7 +642,7 @@ backoffice:
 | kestra.enabled | bool | `false` | Install Kestra, and its PostgreSQL unless `kestra.postgresql.enabled` is false. |
 | kestra.image.repository | string | `"mzinga-io/mzinga-kestra"` | Kestra 2.0 (long-term support) with the plugins Mzinga uses. |
 | kestra.username | string | `"mzinga@example.com"` | User name of Kestra's basic authentication (an email address). The password is generated. |
-| kestra.existingSecret | string | `""` | Secret with `username` (an email address), `password` (at least one capital letter and one digit), `mzinga-api-key` (16 characters or more) and, for the PostgreSQL installed here, `postgres-password`. Empty: `<name>-internal`, created when missing. |
+| kestra.existingSecret | string | `""` | Secret with `username` (an email address), `password` (at least one capital letter and one digit), `mzinga-api-key` (16 characters or more), `encryption-key` (32 bytes in base64) and, for the PostgreSQL installed here, `postgres-password`. Empty: `<name>-internal`, created when missing. |
 | kestra.workerThreads | int | `8` | Runs that work at the same time. |
 | kestra.drainSeconds | int | `60` | Seconds Kestra waits for running tasks when it stops. |
 | kestra.terminationGracePeriodSeconds | int | `90` | Must be greater than `drainSeconds`. |

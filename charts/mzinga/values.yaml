@@ -198,7 +198,7 @@ kestra:
   # -- User name of Kestra's basic authentication (an email address). The password is generated.
   username: mzinga@example.com
   # -- Secret with `username` (an email address), `password` (at least one capital letter and one digit),
-  # `mzinga-api-key` (16 characters or more) and, for the PostgreSQL installed here, `postgres-password`.
+  # `mzinga-api-key` (16 characters or more), `encryption-key` (32 bytes in base64) and, for the PostgreSQL installed here, `postgres-password`.
   # Empty: `<name>-internal`, created when missing.
   existingSecret: ""
   # -- Runs that work at the same time.

@@ -21,6 +21,8 @@ const contents = {
     password: `K1${password()}`,
     "postgres-password": password(),
     "mzinga-api-key": `mzk_${crypto.randomBytes(32).toString("base64url")}`,
+    // Tokens that a run receives are stored encrypted with it.
+    "encryption-key": crypto.randomBytes(32).toString("base64"),
   }),
   // Filled later by Mzinga.
   empty: () => ({}),

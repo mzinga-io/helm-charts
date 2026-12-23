@@ -30,6 +30,13 @@ tests:
     asserts:
       - matchRegex: {path: 'data["application.yaml"]', pattern: 'password: \$\{KESTRA_DB_PASSWORD\}'}
       - matchRegex: {path: 'data["application.yaml"]', pattern: 'password: \$\{KESTRA_API_PASSWORD\}'}
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'secret-key: \$\{KESTRA_ENCRYPTION_KEY\}'}
+  - it: reads the encryption key from the Secret
+    template: kestra/deployment.yaml
+    set: {kestra.enabled: true}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENCRYPTION_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: encryption-key}}}}
   - it: serves no web pages of Kestra
     template: kestra/configMap.yaml
     set: {kestra.enabled: true}
@@ -63,12 +70,14 @@ tests:
     documentSelector: {path: kind, value: Deployment}
     asserts:
       - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_URL, value: "http://kestra:8080"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENABLED, value: "true"}}
       - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_API_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: mzinga-api-key}}}}
   - it: gives Mzinga no Kestra settings by default
     template: backoffice.yaml
     documentSelector: {path: kind, value: Deployment}
     asserts:
       - notContains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_URL}, any: true}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENABLED}, any: true}
   - it: reaches the RabbitMQ of this chart
     template: kestra/networkpolicy.yaml
     set: {kestra.enabled: true, rabbitmq.enabled: true}

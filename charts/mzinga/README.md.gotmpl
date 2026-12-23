@@ -211,6 +211,7 @@ To use a Secret of your own, set `kestra.existingSecret`. Its keys:
 | `username` | An email address |
 | `password` | At least 8 characters, with a capital letter and a digit |
 | `mzinga-api-key` | At least 16 characters; Kestra's calls to Mzinga use it |
+| `encryption-key` | 32 random bytes in base64 (`openssl rand -base64 32`). Tokens that a run receives are stored encrypted with it: keep it, or older runs can't be read |
 | `postgres-password` | Only for the PostgreSQL installed by the chart |
 
 ### An existing PostgreSQL

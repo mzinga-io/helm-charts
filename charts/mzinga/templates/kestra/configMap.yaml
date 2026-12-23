@@ -21,6 +21,8 @@ data:
         basic-auth:
           username: ${KESTRA_API_USERNAME}
           password: ${KESTRA_API_PASSWORD}
+      encryption:
+        secret-key: ${KESTRA_ENCRYPTION_KEY}
       repository: {type: postgres}
       queue: {type: postgres}
       storage:

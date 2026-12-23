@@ -84,6 +84,7 @@ spec:
             {{- end }}
             - {name: KESTRA_API_USERNAME, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: username}}}
             - {name: KESTRA_API_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: password}}}
+            - {name: KESTRA_ENCRYPTION_KEY, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: encryption-key}}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           resources: {{- toYaml $k.resources | nindent 12 }}
           startupProbe:

@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.2.3](https://img.shields.io/badge/Version-2.2.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.2.1](https://img.shields.io/badge/AppVersion-2.2.1-informational?style=flat-square)
+![Version: 2.2.3](https://img.shields.io/badge/Version-2.2.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.2.2](https://img.shields.io/badge/AppVersion-2.2.2-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -141,7 +141,7 @@ database:
     key: uri
 ```
 
-This needs a mzinga-apps release after 2.2.1: before it, a pod with a `mongodb+srv://` address or several hosts never becomes ready. The connection string must name the database and have at least one option: the chart adds `database.additionalOptions` to it with `&`.
+This needs mzinga-apps 2.2.2 or later: before it, a pod with a `mongodb+srv://` address or several hosts never becomes ready. The connection string must name the database and have at least one option: the chart adds `database.additionalOptions` to it with `&`.
 
 For RabbitMQ, put `RABBITMQ_URL` in the Secret named by `credentials.existingSecret` or `events.secretRef`.
 

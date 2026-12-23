@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.1.1](https://img.shields.io/badge/Version-2.1.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.1.0](https://img.shields.io/badge/AppVersion-2.1.0-informational?style=flat-square)
+![Version: 2.2.0](https://img.shields.io/badge/Version-2.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.2.0](https://img.shields.io/badge/AppVersion-2.2.0-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -315,6 +315,8 @@ With `gateway`:
 - The `ingress.annotations` settings (ingress-nginx body size and timeouts) don't apply. Set request size limits and timeouts with your Gateway implementation's policies, or with `<workload>.httpRoute.timeouts` where the implementation supports them.
 
 Metrics stay inside the cluster by default. `exposure.publicMetrics: true` routes `/metrics` (port 8888) through the Ingress or HTTPRoute; protect it there. mzinga-apps before 2.1 doesn't use port 8888: use this chart version with the images it ships.
+
+From mzinga-apps 2.2 the backoffice serves the API documentation (Swagger UI) on `/api-docs`. It answers only logged-in admins and editors, on every exposure type, so it needs no setting here.
 
 ## Variable names
 

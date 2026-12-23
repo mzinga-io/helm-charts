@@ -309,6 +309,8 @@ With `gateway`:
 
 Metrics stay inside the cluster by default. `exposure.publicMetrics: true` routes `/metrics` (port 8888) through the Ingress or HTTPRoute; protect it there. mzinga-apps before 2.1 doesn't use port 8888: use this chart version with the images it ships.
 
+From mzinga-apps 2.2 the backoffice serves the API documentation (Swagger UI) on `/api-docs`. It answers only logged-in admins and editors, on every exposure type, so it needs no setting here.
+
 
 ## Variable names
 

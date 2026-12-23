@@ -45,8 +45,7 @@ spec:
             - containerPort: {{ $ctx.Values.containerPort | default 3000 }}
             {{- include "mzinga.metrics.containerPort" $ctx | nindent 12 }}
           envFrom:
-            - secretRef:
-                name: {{ $ctx.Values.database.secretRef }}
+            {{- with (include "mzinga.database.envFrom" (dict "context" $ctx)) }}{{ . | nindent 12 }}{{- end }}
             - configMapRef:
                 name: {{ $ctx.Values.common.name }}
             - secretRef:
@@ -60,8 +59,8 @@ spec:
             - name: MZINGA_MODE
               value: api
             # The loop writes: read from the primary.
-            - name: MONGODB_URI
-              value: mongodb://$(username):$(password)@{{ $ctx.Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ $ctx.Values.database.additionalOptions.backoffice }}
+            {{- include "mzinga.database.env" (dict "options" $ctx.Values.database.additionalOptions.backoffice "context" $ctx) | nindent 12 }}
+            {{- with (include "mzinga.rabbitmq.env" $ctx) }}{{ . | nindent 12 }}{{- end }}
             - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ $ctx.Values.api.publicURL }}
             - name: OTEL_CONSOLE_EXPORTER

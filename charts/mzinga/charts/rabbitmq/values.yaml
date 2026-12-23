@@ -1,0 +1,30 @@
+name: rabbitmq
+image:
+  registry: docker.io
+  repository: rabbitmq
+  # -- Empty: the subchart's `appVersion`.
+  tag: ""
+imagePullSecrets: []
+# -- Secret with `username`, `password` and `url` (`amqp://<username>:<password>@<name>:5672`). Empty: `<name>-app`,
+# created when missing. RabbitMQ reads the user only at its first start.
+existingSecret: ""
+persistence:
+  size: 4Gi
+  # -- Empty: the cluster's default StorageClass.
+  storageClassName: ""
+resources:
+  requests: {cpu: 50m, memory: 256Mi}
+  limits: {memory: 512Mi}
+# -- Lines added to `rabbitmq.conf`. Publishers wait above the memory limit; keep it well below `resources.limits.memory`.
+config: |
+  vm_memory_high_watermark.absolute = 300MB
+  disk_free_limit.absolute = 500MB
+affinity: {}
+nodeSelector: {}
+tolerations: []
+networkPolicy:
+  # -- Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise.
+  enabled: true
+  # -- Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g.
+  # `[{podSelector: {matchLabels: {app: my-app}}}]`.
+  extraFrom: []

@@ -1,0 +1,39 @@
+name: mongodb
+image:
+  registry: docker.io
+  repository: mongo
+  # -- Empty: the subchart's `appVersion`.
+  tag: ""
+imagePullSecrets: []
+# -- Members of the replica set: 3, or 1 for a test on a single node. Can grow from 1 to 3, not shrink.
+replicas: 3
+# -- Secret with `username`, `password` (root user) and `keyfile`. Empty: `<name>-root`, created when missing.
+existingSecret: ""
+# -- Secret with `username`, `password` and `database` for Mzinga. Empty: `<name>-app`, created when missing.
+existingAppSecret: ""
+persistence:
+  # -- Size of each member's volume.
+  size: 8Gi
+  # -- Empty: the cluster's default StorageClass.
+  storageClassName: ""
+resources:
+  requests: {cpu: 50m, memory: 400Mi}
+  limits: {memory: 1Gi}
+backup:
+  # -- Daily `mongodump` to a volume of its own, in the same cluster. Copy it elsewhere if you need it to survive the cluster.
+  enabled: true
+  schedule: "0 2 * * *"
+  # -- Number of dumps kept.
+  keep: 7
+  size: 8Gi
+  storageClassName: ""
+# -- Empty: members prefer different nodes and zones.
+affinity: {}
+nodeSelector: {}
+tolerations: []
+networkPolicy:
+  # -- Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise.
+  enabled: true
+  # -- Other clients to let in, as NetworkPolicy peers, e.g.
+  # `[{podSelector: {matchLabels: {app: my-app}}}]`.
+  extraFrom: []

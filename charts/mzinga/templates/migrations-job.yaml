@@ -8,8 +8,11 @@ previous release created: the references are optional, and the script exits
 0 when the database settings aren't there yet (first install). The pods run
 the same migrations under a claim, so the job is a head start, not a
 requirement: an image without the script skips it.
+
+Not with the bundled MongoDB: at the first Argo CD sync it would wait for a
+database that this same release installs.
 */ -}}
-{{- if .Values.migrations.job.enabled }}
+{{- if and .Values.migrations.job.enabled (not .Values.mongodb.enabled) }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -55,9 +58,7 @@ spec:
               fi
               exec node dist/scripts/runStartupMigrations.js
           envFrom:
-            - secretRef:
-                name: {{ .Values.database.secretRef }}
-                optional: true
+            {{- with (include "mzinga.database.envFrom" (dict "context" $ "optional" true)) }}{{ . | nindent 12 }}{{- end }}
             - configMapRef:
                 name: {{ .Values.common.name }}
                 optional: true
@@ -73,8 +74,7 @@ spec:
             - name: MZINGA_MODE
               value: api
             # Reads and writes on the primary, as the backoffice.
-            - name: MONGODB_URI
-              value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.backoffice }}
+            {{- include "mzinga.database.env" (dict "options" .Values.database.additionalOptions.backoffice "optional" true "context" $) | nindent 12 }}
             - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ .Values.api.publicURL }}
             - name: SCHEDULER_ENABLED

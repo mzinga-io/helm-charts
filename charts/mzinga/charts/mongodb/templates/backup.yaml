@@ -1,0 +1,83 @@
+{{- if .Values.backup.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.name }}-backups
+  labels: {{- include "mongodb.labels" (dict "role" "backup") | nindent 4 }}
+  annotations:
+    # The dumps stay when the release is removed or the option is turned off.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.backup.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources: {requests: {storage: {{ .Values.backup.size }}}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.name }}-backup
+  labels: {{- include "mongodb.labels" (dict "role" "backup") | nindent 4 }}
+data:
+  backup.sh: |
+    set -euo pipefail
+    umask 077
+    printf 'password: "%s"\n' "$DB_PASSWORD" > /tmp/config.yaml
+    f=/backups/mongodb-$(date -u +%Y%m%dT%H%M%SZ).archive.gz
+    mongodump --config /tmp/config.yaml --username "$DB_USER" --authenticationDatabase admin \
+      --host "rs0/$HOSTS" --oplog --gzip --archive="$f.part"
+    mv "$f.part" "$f"
+    rm -f /backups/*.part
+    ls -1 /backups/mongodb-*.archive.gz | sort -r | tail -n "+$((KEEP + 1))" | xargs -r rm -f --
+    ls -l /backups
+  # restore.sh <file>: replaces Mzinga's database with the one in the dump. Without a file, lists them.
+  restore.sh: |
+    set -euo pipefail
+    umask 077
+    if [ -z "${1:-}" ]; then ls -l /backups; exit 0; fi
+    printf 'password: "%s"\n' "$DB_PASSWORD" > /tmp/config.yaml
+    mongorestore --config /tmp/config.yaml --username "$DB_USER" --authenticationDatabase admin \
+      --host "rs0/$HOSTS" --gzip --archive="/backups/$1" --drop --nsInclude "$DATABASE.*"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Values.name }}-backup
+  labels: {{- include "mongodb.labels" (dict "role" "backup") | nindent 4 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: {{- include "mongodb.labels" (dict "role" "backup") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          {{- include "mongodb.podSecurity" . | nindent 10 }}
+          containers:
+            - name: backup
+              image: {{ include "mongodb.image" . }}
+              {{- include "mongodb.containerSecurity" . | nindent 14 }}
+              resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+              env:
+                - {name: HOSTS, value: {{ include "mongodb.hosts" . | quote }}}
+                - {name: KEEP, value: {{ .Values.backup.keep | quote }}}
+                - {name: DATABASE, valueFrom: {secretKeyRef: {name: {{ include "mongodb.appSecret" . }}, key: database}}}
+                - {name: DB_USER, valueFrom: {secretKeyRef: {name: {{ include "mongodb.rootSecret" . }}, key: username}}}
+                - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mongodb.rootSecret" . }}, key: password}}}
+              command: [bash, /scripts/backup.sh]
+              volumeMounts:
+                - {name: backups, mountPath: /backups}
+                - {name: scripts, mountPath: /scripts, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - {name: tmp, emptyDir: {}}
+            - {name: scripts, configMap: {name: {{ .Values.name }}-backup}}
+            - name: backups
+              persistentVolumeClaim: {claimName: {{ .Values.name }}-backups}
+{{- end }}

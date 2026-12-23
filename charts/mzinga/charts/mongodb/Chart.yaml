@@ -1,0 +1,7 @@
+apiVersion: v2
+name: mongodb
+description: MongoDB replica set for minimal setups, tests and small volumes. Part of the mzinga chart, not published on its own.
+type: application
+version: 1.0.0
+# renovate: image=mongo
+appVersion: "8.0"

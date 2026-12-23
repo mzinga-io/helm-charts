@@ -1,0 +1,111 @@
+{{- $secret := default (printf "%s-app" .Values.name) .Values.existingSecret }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.name }}-config
+  labels: {app: mzinga-rabbitmq}
+data:
+  20-mzinga.conf: {{ .Values.config | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}
+  labels: {app: mzinga-rabbitmq}
+spec:
+  selector: {app: mzinga-rabbitmq}
+  ports:
+    - {name: amqp, port: 5672}
+    - {name: management, port: 15672}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}-hl
+  labels: {app: mzinga-rabbitmq}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: mzinga-rabbitmq}
+  ports:
+    - {name: amqp, port: 5672}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Values.name }}
+  labels: {app: mzinga-rabbitmq}
+spec:
+  # A StatefulSet for the stable host name: RabbitMQ stores its data under it.
+  serviceName: {{ .Values.name }}-hl
+  replicas: 1
+  selector:
+    matchLabels: {app: mzinga-rabbitmq}
+  template:
+    metadata:
+      labels: {app: mzinga-rabbitmq}
+      annotations:
+        checksum/config: {{ .Values.config | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext: {runAsNonRoot: true, runAsUser: 100, runAsGroup: 101, fsGroup: 101, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: rabbitmq
+          image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+          command:
+            - sh
+            - -ec
+            - |
+              # RabbitMQ refuses a cookie that others can read; mounting the volume may make it group-readable.
+              if [ -f /var/lib/rabbitmq/.erlang.cookie ]; then chmod 400 /var/lib/rabbitmq/.erlang.cookie; fi
+              exec docker-entrypoint.sh rabbitmq-server
+          env:
+            - {name: RABBITMQ_DEFAULT_USER, valueFrom: {secretKeyRef: {name: {{ $secret }}, key: username}}}
+            - {name: RABBITMQ_DEFAULT_PASS, valueFrom: {secretKeyRef: {name: {{ $secret }}, key: password}}}
+          ports:
+            - {name: amqp, containerPort: 5672}
+            - {name: management, containerPort: 15672}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          # Port checks, not rabbitmq-diagnostics: at the first start it can create the cookie before the server does.
+          startupProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 3
+            failureThreshold: 100
+          readinessProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/rabbitmq}
+            - {name: config, mountPath: /etc/rabbitmq/conf.d/20-mzinga.conf, subPath: 20-mzinga.conf}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - name: config
+          configMap: {name: {{ .Values.name }}-config}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.persistence.size }}}}

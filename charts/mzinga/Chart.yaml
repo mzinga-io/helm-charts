@@ -12,9 +12,17 @@ sources:
   - https://github.com/mzinga-io/mzinga-apps
 version: "2.2.3"
 # renovate: image=ghcr.io/mzinga-io/mzinga-api
-appVersion: "2.2.1"
+appVersion: "2.2.2"
 kubeVersion: ">=1.25.0-0"
 home: https://github.com/mzinga-io/mzinga-apps
 keywords:
   - mzinga
   - newesis
+# Kept in charts/, no repository: for minimal setups, tests and small volumes.
+dependencies:
+  - name: mongodb
+    version: 1.0.0
+    condition: mongodb.enabled
+  - name: rabbitmq
+    version: 1.0.0
+    condition: rabbitmq.enabled

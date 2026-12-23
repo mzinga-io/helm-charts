@@ -1,0 +1,107 @@
+{{- /*
+Creates the replica set and Mzinga's user. Not a hook: with `helm --wait`, post-install
+hooks run only after the Mzinga pods are ready, and those need the replica set. The name
+carries a hash of the content, because a Job can't be changed: a new version is a new Job.
+*/ -}}
+{{- define "mongodb.initSpec" -}}
+backoffLimit: 10
+template:
+  metadata:
+    labels: {{- include "mongodb.labels" (dict "role" "init") | nindent 6 }}
+  spec:
+    restartPolicy: OnFailure
+    {{- include "mongodb.podSecurity" . | nindent 4 }}
+    containers:
+      - name: init
+        image: {{ include "mongodb.image" . }}
+        {{- include "mongodb.containerSecurity" . | nindent 8 }}
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+        env:
+          - {name: HOME, value: /tmp}
+          - {name: HOSTS, value: {{ include "mongodb.hosts" . | quote }}}
+          {{- range $env, $key := dict "ROOT_USER" "username" "ROOT_PASSWORD" "password" }}
+          - {name: {{ $env }}, valueFrom: {secretKeyRef: {name: {{ include "mongodb.rootSecret" $ }}, key: {{ $key }}}}}
+          {{- end }}
+          {{- range $env, $key := dict "APP_USER" "username" "APP_PASSWORD" "password" "APP_DATABASE" "database" }}
+          - {name: {{ $env }}, valueFrom: {secretKeyRef: {name: {{ include "mongodb.appSecret" $ }}, key: {{ $key }}}}}
+          {{- end }}
+        volumeMounts:
+          - {name: tmp, mountPath: /tmp}
+          {{- if .Values.backup.enabled }}
+          # Not used here: many StorageClasses create a volume only for its first pod, and `helm --wait` waits for it.
+          - {name: backups, mountPath: /backups}
+          {{- end }}
+        command: [mongosh, --nodb, --quiet, --eval]
+        args:
+          - |
+            // Explicit async and await: mongosh doesn't catch errors in `return fn()` otherwise.
+            const e = process.env, hosts = e.HOSTS.split(",");
+            const retry = async (what, fn) => {
+              for (let i = 0; ; i++) {
+                try { return await fn(); } catch (err) {
+                  if (i >= 150) throw new Error(`${what}: ${err.message}`);
+                  if (i % 10 === 0) print(`waiting for ${what}`);
+                  await sleep(2000);
+                }
+              }
+            };
+            const direct = (host) => connect(`mongodb://${host}/admin?directConnection=true&serverSelectionTimeoutMS=2000`);
+            const main = async () => {
+              for (const host of hosts) await retry(host, async () => (await direct(host)).runCommand({ ping: 1 }));
+              const first = await retry("the root user", async () => {
+                const db = await direct(hosts[0]);
+                await db.auth(e.ROOT_USER, e.ROOT_PASSWORD);
+                return db;
+              });
+              try {
+                await first.adminCommand({ replSetGetStatus: 1 });
+              } catch (err) {
+                if (err.codeName !== "NotYetInitialized") throw err;
+                // Only its first member; the others are added below.
+                await first.adminCommand({ replSetInitiate: { _id: "rs0", members: [{ _id: 0, host: hosts[0] }] } });
+                print("replica set created");
+              }
+              const user = encodeURIComponent(e.ROOT_USER), password = encodeURIComponent(e.ROOT_PASSWORD);
+              const admin = await retry("a primary", async () => {
+                const db = await connect(`mongodb://${user}:${password}@${hosts.join(",")}/admin?replicaSet=rs0&serverSelectionTimeoutMS=4000`);
+                if (!(await db.hello()).isWritablePrimary) throw new Error("no primary yet");
+                return db;
+              });
+              for (const host of hosts) {
+                await retry(`${host} to join`, async () => {
+                  const { config } = await admin.adminCommand({ replSetGetConfig: 1 });
+                  if (config.members.some((m) => m.host === host)) return;
+                  config.members.push({ _id: Math.max(...config.members.map((m) => m._id)) + 1, host });
+                  config.version++;
+                  await admin.adminCommand({ replSetReconfig: config });
+                  print(`added ${host}`);
+                });
+              }
+              await retry("all members in sync", async () => {
+                const { members } = await admin.adminCommand({ replSetGetStatus: 1 });
+                if (members.filter((m) => [1, 2].includes(m.state)).length < hosts.length) throw new Error("not in sync yet");
+              });
+              const roles = [{ role: "readWrite", db: e.APP_DATABASE }, { role: "dbAdmin", db: e.APP_DATABASE }];
+              if (await admin.getUser(e.APP_USER)) {
+                await admin.updateUser(e.APP_USER, { pwd: e.APP_PASSWORD, roles });
+                print("user updated");
+              } else {
+                await admin.createUser({ user: e.APP_USER, pwd: e.APP_PASSWORD, roles });
+                print("user created");
+              }
+            };
+            main().catch((err) => { print(`failed: ${err.message}`); process.exit(1); });
+    volumes:
+      - {name: tmp, emptyDir: {}}
+      {{- if .Values.backup.enabled }}
+      - name: backups
+        persistentVolumeClaim: {claimName: {{ .Values.name }}-backups}
+      {{- end }}
+{{- end }}
+{{- $spec := include "mongodb.initSpec" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.name }}-init-{{ sha256sum $spec | trunc 8 }}
+  labels: {{- include "mongodb.labels" (dict "role" "init") | nindent 4 }}
+spec: {{- $spec | nindent 2 }}

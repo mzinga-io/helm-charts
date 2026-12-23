@@ -45,8 +45,7 @@ spec:
             {{- include "mzinga.metrics.containerPort" . | nindent 12 }}
           # The same settings as the api pods, so documents read here are the ones the API returns.
           envFrom:
-            - secretRef:
-                name: {{ .Values.database.secretRef }}
+            {{- with (include "mzinga.database.envFrom" (dict "context" $)) }}{{ . | nindent 12 }}{{- end }}
             - configMapRef:
                 name: {{ .Values.common.name }}
             - secretRef:
@@ -62,8 +61,8 @@ spec:
               value: realtime
             - name: PORT
               value: "3100"
-            - name: MONGODB_URI
-              value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.ws }}
+            {{- include "mzinga.database.env" (dict "options" .Values.database.additionalOptions.ws "context" $) | nindent 12 }}
+            {{- with (include "mzinga.rabbitmq.env" $) }}{{ . | nindent 12 }}{{- end }}
             - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ .Values.api.publicURL }}
             - name: REALTIME_COLLECTIONS

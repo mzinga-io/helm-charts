@@ -1,0 +1,114 @@
+{{- if not (has (int .Values.replicas) (list 1 3)) }}
+{{- fail (printf "mongodb.replicas must be 3, or 1 for tests, got %v" .Values.replicas) }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}-hl
+  labels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 4 }}
+spec:
+  clusterIP: None
+  # The members find each other before the replica set exists.
+  publishNotReadyAddresses: true
+  selector: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 4 }}
+  ports:
+    - {name: mongodb, port: 27017}
+---
+# The address Mzinga connects to; the driver then finds the members by their own names.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}
+  labels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 4 }}
+spec:
+  selector: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 4 }}
+  ports:
+    - {name: mongodb, port: 27017}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.name }}
+  labels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 6 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Values.name }}
+  labels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 4 }}
+spec:
+  serviceName: {{ .Values.name }}-hl
+  replicas: {{ .Values.replicas }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 8 }}
+    spec:
+      {{- include "mongodb.podSecurity" . | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      {{- if .Values.affinity }}
+      affinity: {{- toYaml .Values.affinity | nindent 8 }}
+      {{- end }}
+      topologySpreadConstraints:
+        {{- range list "kubernetes.io/hostname" "topology.kubernetes.io/zone" }}
+        - maxSkew: 1
+          topologyKey: {{ . }}
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "mongodb.labels" (dict "role" "mongodb") | nindent 14 }}
+        {{- end }}
+      containers:
+        - name: mongodb
+          image: {{ include "mongodb.image" . }}
+          command:
+            - bash
+            - -ec
+            - |
+              # mongod refuses a key file that others can read, and Secret volumes are group-readable.
+              install -m 400 /secret/keyfile /tmp/keyfile
+              # Only the first member creates the root user; the others copy it from there.
+              if [ "${HOSTNAME##*-}" != 0 ]; then unset MONGO_INITDB_ROOT_USERNAME MONGO_INITDB_ROOT_PASSWORD; fi
+              exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/keyfile
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: MONGO_INITDB_ROOT_USERNAME, valueFrom: {secretKeyRef: {name: {{ include "mongodb.rootSecret" . }}, key: username}}}
+            - {name: MONGO_INITDB_ROOT_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mongodb.rootSecret" . }}, key: password}}}
+          ports:
+            - {name: mongodb, containerPort: 27017}
+          {{- include "mongodb.containerSecurity" . | nindent 10 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket: {port: mongodb}
+            periodSeconds: 3
+            failureThreshold: 100
+          readinessProbe:
+            tcpSocket: {port: mongodb}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: mongodb}
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - {name: data, mountPath: /data/db}
+            - {name: configdb, mountPath: /data/configdb}
+            - {name: tmp, mountPath: /tmp}
+            - {name: secret, mountPath: /secret, readOnly: true}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - {name: configdb, emptyDir: {}}
+        - name: secret
+          secret: {secretName: {{ include "mongodb.rootSecret" . }}, items: [{key: keyfile, path: keyfile}]}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.persistence.size }}}}

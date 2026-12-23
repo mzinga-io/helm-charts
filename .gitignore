@@ -1,5 +1,9 @@
 # Chart dependencies
-/charts/*/charts
+/charts/*/charts/*
+# Our own subcharts, kept in the repository
+!/charts/mzinga/charts/mongodb/
+!/charts/mzinga/charts/rabbitmq/
+/charts/*/Chart.lock
 .idea
 .vscode
 .DS_Store

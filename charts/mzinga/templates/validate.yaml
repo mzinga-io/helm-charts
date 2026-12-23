@@ -4,3 +4,4 @@
 {{- include "mzinga.removed.validate" . }}
 {{- include "mzinga.scheduler.validate" . }}
 {{- include "mzinga.relay.validate" . }}
+{{- include "mzinga.bundled.validate" . }}

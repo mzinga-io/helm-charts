@@ -690,3 +690,94 @@ backoffice:
 {{- end -}}
 {{- toYaml $env -}}
 {{- end }}
+
+{{/*
+Database connection. One of: the bundled MongoDB (`mongodb.enabled`), a complete
+connection string in a Secret (`database.uriSecret`), or `database.serviceURI` with
+the credentials in `database.secretRef`.
+*/}}
+{{- define "mzinga.database.envFrom" -}}
+{{- if .context.Values.mongodb.enabled -}}
+- secretRef:
+    name: {{ include "mzinga.mongodb.appSecret" .context }}
+{{- else if not .context.Values.database.uriSecret.name -}}
+- secretRef:
+    name: {{ .context.Values.database.secretRef }}
+{{- if .optional }}
+    optional: true
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/* Input: dict "options" <additional options> "optional" <bool> "context" $ */}}
+{{- define "mzinga.database.env" -}}
+{{- $values := .context.Values -}}
+{{- if $values.mongodb.enabled -}}
+- name: MONGODB_URI
+  value: mongodb://$(username):$(password)@{{ $values.mongodb.name }}.{{ .context.Release.Namespace }}.svc:27017/$(database)?authSource=admin&replicaSet=rs0&{{ .options }}
+{{- else if $values.database.uriSecret.name -}}
+- name: MONGODB_BASE_URI
+  valueFrom:
+    secretKeyRef:
+      name: {{ $values.database.uriSecret.name }}
+      key: {{ $values.database.uriSecret.key }}
+      {{- if .optional }}
+      optional: true
+      {{- end }}
+- name: MONGODB_URI
+  value: $(MONGODB_BASE_URI)&{{ .options }}
+{{- else -}}
+- name: MONGODB_URI
+  value: mongodb://$(username):$(password)@{{ $values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .options }}
+{{- end -}}
+{{- end }}
+
+{{/*
+Bundled MongoDB and RabbitMQ (subcharts in charts/). The names match the subcharts' own helpers.
+*/}}
+{{- define "mzinga.mongodb.appSecret" -}}
+{{- default (printf "%s-app" .Values.mongodb.name) .Values.mongodb.existingAppSecret -}}
+{{- end }}
+
+{{- define "mzinga.rabbitmq.secret" -}}
+{{- default (printf "%s-app" .Values.rabbitmq.name) .Values.rabbitmq.existingSecret -}}
+{{- end }}
+
+{{- define "mzinga.rabbitmq.env" -}}
+{{- if .Values.rabbitmq.enabled -}}
+- name: RABBITMQ_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "mzinga.rabbitmq.secret" . }}
+      key: url
+{{- end }}
+{{- end }}
+
+{{/* Secrets that templates/secrets-job.yaml creates, as a YAML list. */}}
+{{- define "mzinga.bundled.secrets" -}}
+{{- $list := list -}}
+{{- if .Values.mongodb.enabled -}}
+{{- if not .Values.mongodb.existingSecret -}}
+{{- $list = append $list (dict "name" (printf "%s-root" .Values.mongodb.name) "kind" "mongodb-root") -}}
+{{- end -}}
+{{- if not .Values.mongodb.existingAppSecret -}}
+{{- $list = append $list (dict "name" (include "mzinga.mongodb.appSecret" .) "kind" "mongodb-app" "database" .Values.tenant.name) -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.rabbitmq.enabled (not .Values.rabbitmq.existingSecret) -}}
+{{- $list = append $list (dict "name" (include "mzinga.rabbitmq.secret" .) "kind" "rabbitmq" "host" .Values.rabbitmq.name) -}}
+{{- end -}}
+{{- toYaml $list -}}
+{{- end }}
+
+{{- define "mzinga.bundled.validate" -}}
+{{- if and .Values.mongodb.enabled .Values.database.uriSecret.name -}}
+  {{- fail "mongodb.enabled and database.uriSecret.name are alternatives: set only one" -}}
+{{- end -}}
+{{- if and .Values.database.uriSecret.name .Values.database.backup_enabled -}}
+  {{- fail "database.backup_enabled needs database.serviceURI: set it to false with database.uriSecret and use your database's own backups" -}}
+{{- end -}}
+{{- if and .Values.rabbitmq.enabled (hasKey (.Values.credentials.env | default dict) "RABBITMQ_URL") -}}
+  {{- fail "rabbitmq.enabled sets RABBITMQ_URL: remove it from credentials.env" -}}
+{{- end -}}
+{{- end }}

@@ -1,0 +1,3 @@
+# Subcharts: documented in the mzinga chart README
+charts/mzinga/charts/mongodb
+charts/mzinga/charts/rabbitmq

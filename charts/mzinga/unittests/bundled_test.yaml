@@ -1,0 +1,77 @@
+suite: bundled MongoDB and RabbitMQ
+values:
+  - ../ci/default-values.yaml
+release:
+  namespace: demo
+tests:
+  - it: installs neither by default
+    template: secrets-job.yaml
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: connects Mzinga to the bundled replica set and RabbitMQ
+    template: backoffice.yaml
+    set: &on {mongodb.enabled: true, rabbitmq.enabled: true}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MONGODB_URI, value: "mongodb://$(username):$(password)@mongodb.demo.svc:27017/$(database)?authSource=admin&replicaSet=rs0&readPreference=primary"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RABBITMQ_URL, valueFrom: {secretKeyRef: {name: rabbitmq-app, key: url}}}}
+      - contains: {path: "spec.template.spec.containers[0].envFrom", content: {secretRef: {name: mongodb-app}}}
+  - it: never gives the root Secret to Mzinga
+    template: api.yaml
+    set: *on
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - notContains: {path: "spec.template.spec.containers[0].envFrom", content: {secretRef: {name: mongodb-root}}}
+  - it: replaces the Percona backup and the migrations hook
+    templates: [database/backup.yaml, database/secret.yaml, database/configMap.yaml, migrations-job.yaml]
+    release: {upgrade: true}
+    set: *on
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: creates only the Secrets that aren't given
+    template: secrets-job.yaml
+    set: {mongodb.enabled: true, rabbitmq.enabled: true, mongodb.existingSecret: a, rabbitmq.existingSecret: b, tenant.name: acme}
+    documentSelector: {path: kind, value: Job}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].env[0].value", value: '[{"database":"acme","kind":"mongodb-app","name":"mongodb-app"}]'}
+  - it: can only create Secrets
+    template: secrets-job.yaml
+    set: *on
+    documentSelector: {path: kind, value: Role}
+    asserts:
+      - equal: {path: rules, value: [{apiGroups: [""], resources: [secrets], verbs: [create]}]}
+  - it: runs three members with their own volumes
+    template: charts/mongodb/templates/statefulset.yaml
+    set: *on
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: spec.replicas, value: 3}
+      - equal: {path: "spec.volumeClaimTemplates[0].spec.resources.requests.storage", value: 8Gi}
+  - it: refuses another number of members
+    template: charts/mongodb/templates/statefulset.yaml
+    set: {mongodb.enabled: true, mongodb.replicas: 2}
+    asserts:
+      - failedTemplate: {errorMessage: "mongodb.replicas must be 3, or 1 for tests, got 2"}
+  - it: takes a complete connection string from a Secret
+    template: api.yaml
+    set: {database.uriSecret.name: atlas, database.backup_enabled: false}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MONGODB_BASE_URI, valueFrom: {secretKeyRef: {name: atlas, key: uri}}}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MONGODB_URI, value: "$(MONGODB_BASE_URI)&readPreference=secondaryPreferred&readConcernLevel=majority"}}
+      - notContains: {path: "spec.template.spec.containers[0].envFrom", content: {secretRef: {name: mzinga-users-creds}}}
+  - it: refuses two sources for the same setting
+    template: validate.yaml
+    set: {mongodb.enabled: true, database.uriSecret.name: atlas}
+    asserts:
+      - failedTemplate: {errorMessage: "mongodb.enabled and database.uriSecret.name are alternatives: set only one"}
+  - it: refuses the Percona backup with a connection string
+    template: validate.yaml
+    set: {database.uriSecret.name: atlas, database.backup_enabled: true}
+    asserts:
+      - failedTemplate: {}
+  - it: refuses a second RABBITMQ_URL
+    template: validate.yaml
+    set: {rabbitmq.enabled: true, credentials.env.RABBITMQ_URL: x}
+    asserts:
+      - failedTemplate: {errorMessage: "rabbitmq.enabled sets RABBITMQ_URL: remove it from credentials.env"}

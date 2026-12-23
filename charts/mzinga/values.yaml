@@ -75,6 +75,12 @@ publicServerURL: https://admin-demo.mzinga.io
 database:
   secretRef: mzinga-users-creds
   serviceURI: mongodb-psmdb-db-newesis.mongodb.svc.cluster.local
+  # -- Complete MongoDB connection string in a Secret, instead of `serviceURI` and `secretRef`: for `mongodb+srv://`
+  # addresses, other ports or TLS options. It must name the database and have at least one option, e.g.
+  # `mongodb+srv://<user>:<password>@<host>/<database>?retryWrites=true`; `additionalOptions` are added to it.
+  uriSecret:
+    name: ""
+    key: uri
   additionalOptions:
     # -- The frontend API reads from the secondaries, with majority read concern (only data that can't be rolled back).
     api: readPreference=secondaryPreferred&readConcernLevel=majority
@@ -99,6 +105,73 @@ database:
     ## Additional tolerations for database backup job
     ##
     tolerations: []
+# -- MongoDB replica set installed with the chart, for minimal setups, tests and small volumes. For anything else use a
+# MongoDB managed by an operator or a managed service, through `database`. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq).
+mongodb:
+  # -- Install MongoDB. `database.serviceURI`, `database.secretRef` and `database.backup_enabled` are then ignored.
+  enabled: false
+  name: mongodb
+  image:
+    registry: docker.io
+    repository: mongo
+    # -- Empty: the subchart's `appVersion`.
+    tag: ""
+  imagePullSecrets: []
+  # -- Members of the replica set: 3, or 1 for a test on a single node. Can grow from 1 to 3, not shrink.
+  replicas: 3
+  # -- Secret with `username`, `password` (root user) and `keyfile`. Empty: `<name>-root`, created when missing.
+  existingSecret: ""
+  # -- Secret with `username`, `password` and `database` for Mzinga. Empty: `<name>-app`, created when missing.
+  existingAppSecret: ""
+  persistence:
+    # -- Size of each member's volume.
+    size: 8Gi
+    # -- Empty: the cluster's default StorageClass.
+    storageClassName: ""
+  resources:
+    requests: {cpu: 50m, memory: 400Mi}
+    limits: {memory: 1Gi}
+  backup:
+    # -- Daily `mongodump` to a volume of its own, in the same cluster. Copy it elsewhere if you need it to survive the cluster.
+    enabled: true
+    schedule: "0 2 * * *"
+    # -- Number of dumps kept.
+    keep: 7
+    size: 8Gi
+    storageClassName: ""
+  # -- Empty: members prefer different nodes and zones.
+  affinity: {}
+  nodeSelector: {}
+  tolerations: []
+# -- Single RabbitMQ installed with the chart, for minimal setups, tests and small volumes. For anything else use a
+# RabbitMQ managed by an operator or a managed service. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq).
+rabbitmq:
+  # -- Install RabbitMQ and set `RABBITMQ_URL` for Mzinga.
+  enabled: false
+  name: rabbitmq
+  image:
+    registry: docker.io
+    repository: rabbitmq
+    # -- Empty: the subchart's `appVersion`.
+    tag: ""
+  imagePullSecrets: []
+  # -- Secret with `username`, `password` and `url` (`amqp://<username>:<password>@<name>:5672`). Empty: `<name>-app`,
+  # created when missing. RabbitMQ reads the user only at its first start.
+  existingSecret: ""
+  persistence:
+    size: 4Gi
+    # -- Empty: the cluster's default StorageClass.
+    storageClassName: ""
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  # -- Lines added to `rabbitmq.conf`. Publishers wait above the memory limit; keep it well below `resources.limits.memory`.
+  config: |
+    vm_memory_high_watermark.absolute = 300MB
+    disk_free_limit.absolute = 500MB
+  affinity: {}
+  nodeSelector: {}
+  tolerations: []
 first_user_hook:
   name: mzinga-first-user
   debug: false

@@ -1,4 +1,4 @@
-{{- if .Values.database.backup_enabled -}}
+{{- if and .Values.database.backup_enabled (not .Values.mongodb.enabled) -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:

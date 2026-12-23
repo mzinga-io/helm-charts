@@ -1,0 +1,7 @@
+apiVersion: v2
+name: rabbitmq
+description: Single RabbitMQ for minimal setups, tests and small volumes. Part of the mzinga chart, not published on its own.
+type: application
+version: 1.0.0
+# renovate: image=rabbitmq
+appVersion: "4.1-management-alpine"

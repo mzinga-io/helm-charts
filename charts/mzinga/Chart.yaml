@@ -18,3 +18,11 @@ home: https://github.com/mzinga-io/mzinga-apps
 keywords:
   - mzinga
   - newesis
+# Kept in charts/, no repository: for minimal setups, tests and small volumes.
+dependencies:
+  - name: mongodb
+    version: 1.0.0
+    condition: mongodb.enabled
+  - name: rabbitmq
+    version: 1.0.0
+    condition: rabbitmq.enabled

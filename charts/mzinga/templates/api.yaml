@@ -40,8 +40,7 @@ spec:
             - containerPort: {{ .Values.containerPort | default 3000 }}
             {{- include "mzinga.metrics.containerPort" . | nindent 12 }}
           envFrom:
-            - secretRef:
-                name: {{ .Values.database.secretRef }}
+            {{- with (include "mzinga.database.envFrom" (dict "context" $)) }}{{ . | nindent 12 }}{{- end }}
             - configMapRef:
                 name: {{ .Values.common.name }}
             - secretRef:
@@ -54,8 +53,8 @@ spec:
             # RT2: REST and GraphQL only; the admin UI and the management API are on the backoffice host.
             - name: MZINGA_MODE
               value: api
-            - name: MONGODB_URI
-              value: mongodb://$(username):$(password)@{{ .Values.database.serviceURI }}:27017/$(database)?authSource=admin&{{ .Values.database.additionalOptions.api }}
+            {{- include "mzinga.database.env" (dict "options" .Values.database.additionalOptions.api "context" $) | nindent 12 }}
+            {{- with (include "mzinga.rabbitmq.env" $) }}{{ . | nindent 12 }}{{- end }}
             - name: MZINGA_PUBLIC_SERVER_URL
               value: {{ .Values.api.publicURL }}
             - name: MZINGA_PUBLIC_COOKIE_DOMAIN

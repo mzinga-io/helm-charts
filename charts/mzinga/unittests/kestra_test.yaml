@@ -131,3 +131,23 @@ tests:
     set: {kestra.enabled: true, kestra.postgresql.enabled: false, kestra.externalDatabase: {host: h, existingSecret: s, sslMode: verify-full}}
     asserts:
       - failedTemplate: {}
+  - it: tells Mzinga where Kestra calls it, and Kestra's limits
+    template: api.yaml
+    set: {kestra.enabled: true, api.name: my-api, containerPort: 3001, kestra.workerThreads: 20}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_CALLBACK_URL, value: "http://my-api-svc:3001"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_WORKER_THREADS, value: "20"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_RETENTION_DAYS, value: "30"}}
+  - it: gives Kestra the key for Mzinga, from the given Secret
+    template: kestra/deployment.yaml
+    set: {kestra.enabled: true, kestra.existingSecret: mine}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_API_KEY, valueFrom: {secretKeyRef: {name: mine, key: mzinga-api-key}}}}
+      - matchRegex: {path: "spec.template.spec.containers[0].command[2]", pattern: 'SECRET_MZINGA_API_KEY=.*base64 -w 0'}
+  - it: accepts events of up to 10 MB
+    template: kestra/configMap.yaml
+    set: {kestra.enabled: true}
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'message-protection: \{limit: 10485760\}'}

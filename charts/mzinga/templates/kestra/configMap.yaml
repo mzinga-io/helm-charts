@@ -24,7 +24,10 @@ data:
       encryption:
         secret-key: ${KESTRA_ENCRYPTION_KEY}
       repository: {type: postgres}
-      queue: {type: postgres}
+      queue:
+        type: postgres
+        # The default, 1 MB, is less than an event with a large document.
+        message-protection: {limit: 10485760}
       storage:
         type: local
         local: {base-path: /storage}

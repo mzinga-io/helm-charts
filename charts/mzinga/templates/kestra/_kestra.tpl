@@ -59,6 +59,13 @@ jdbc:postgresql://{{ $db.host }}:{{ $db.port }}/{{ $db.database }}?sslmode={{ $d
   value: {{ .Values.kestra.name }}
 - name: MZINGA_KESTRA_CREDENTIALS_SECRET
   value: {{ include "mzinga.kestra.credentialsSecret" . }}
+# Where Kestra calls Mzinga.
+- name: MZINGA_KESTRA_CALLBACK_URL
+  value: http://{{ .Values.api.name }}-svc:{{ .Values.containerPort | default 3000 }}
+- name: MZINGA_KESTRA_WORKER_THREADS
+  value: {{ .Values.kestra.workerThreads | quote }}
+- name: MZINGA_KESTRA_RETENTION_DAYS
+  value: {{ .Values.kestra.retentionDays | quote }}
 {{- range $env, $key := dict "MZINGA_KESTRA_USERNAME" "username" "MZINGA_KESTRA_PASSWORD" "password" "MZINGA_KESTRA_API_KEY" "mzinga-api-key" }}
 - name: {{ $env }}
   valueFrom:

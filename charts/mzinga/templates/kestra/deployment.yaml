@@ -63,6 +63,12 @@ spec:
       containers:
         - name: kestra
           {{- include "mzinga.image" (dict "image" $k.image "context" $) | nindent 10 }}
+          # secret('MZINGA_API_KEY') in the flows reads SECRET_MZINGA_API_KEY, in base64.
+          command:
+            - /bin/sh
+            - -c
+            - 'export SECRET_MZINGA_API_KEY="$(printf %s "$MZINGA_API_KEY" | base64 -w 0)"; unset MZINGA_API_KEY; exec docker-entrypoint.sh "$@"'
+            - kestra
           args:
             - server
             - standalone
@@ -85,6 +91,7 @@ spec:
             - {name: KESTRA_API_USERNAME, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: username}}}
             - {name: KESTRA_API_PASSWORD, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: password}}}
             - {name: KESTRA_ENCRYPTION_KEY, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: encryption-key}}}
+            - {name: MZINGA_API_KEY, valueFrom: {secretKeyRef: {name: {{ include "mzinga.kestra.internalSecret" . }}, key: mzinga-api-key}}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           resources: {{- toYaml $k.resources | nindent 12 }}
           startupProbe:

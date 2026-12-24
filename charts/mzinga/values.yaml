@@ -229,7 +229,7 @@ kestra:
     image:
       registry: docker.io
       repository: postgres
-      tag: 17-alpine
+      tag: 18-alpine
     resources:
       requests: {cpu: 50m, memory: 256Mi}
       limits: {memory: 512Mi}

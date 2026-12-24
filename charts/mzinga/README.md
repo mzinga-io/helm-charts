@@ -563,317 +563,317 @@ backoffice:
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| api.affinity | object | `{}` | Affinities for MZinga api service |
-| api.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
-| api.customization | object | `{}` | Environment of the api (ConfigMap), also used by `ws` and the dedicated scheduler. Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` when neither name is set here; set it to `null` to leave it out. |
-| api.hostname | string | `""` | Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
-| api.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
-| api.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-api","tag":""}` | Image of the API. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/api`) until it is retired. |
-| api.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
-| api.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
-| api.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
-| api.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
-| api.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"100m"` |  |
-| api.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating api ingress resource. |
-| api.name | string | `"mzinga-api"` |  |
-| api.otel_console_exporter | string | `"1"` |  |
-| api.otel_log_level | string | `""` |  |
-| api.publicURL | string | `""` |  |
-| api.replicas | int | `1` |  |
-| api.resources.limits.cpu | int | `1` |  |
-| api.resources.limits.memory | string | `"500Mi"` |  |
-| api.resources.requests.cpu | float | `0.5` |  |
-| api.resources.requests.memory | string | `"250Mi"` |  |
-| api.tolerations | list | `[]` |  |
-| api.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
-| autoscaling | object | `{"behavior":{},"targetCPUUtilizationPercentage":50,"targetMemoryUtilizationPercentage":null}` | Defaults for the HorizontalPodAutoscalers of api, backoffice and ws. |
-| autoscaling.behavior | object | `{}` | HPA `behavior` (scale up and down policies). |
-| autoscaling.targetCPUUtilizationPercentage | int | `50` | Target average CPU utilization, in percent of the CPU request. |
-| autoscaling.targetMemoryUtilizationPercentage | int | `nil` | Target average memory utilization, in percent of the memory request. Empty: not used. |
-| backoffice.affinity | object | `{}` | Affinities for MZinga backoffice service |
-| backoffice.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
-| backoffice.customization | object | `{}` | Environment of the backoffice (ConfigMap). Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` when neither name of the variable is set here; set a key to `null` to leave the variable out. The admin UI shows the Mzinga logo and mark; `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` replace them with image URLs. |
-| backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
-| backoffice.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
-| backoffice.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-backoffice","tag":""}` | Image of the backoffice. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/backoffice`) until it is retired. |
-| backoffice.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
-| backoffice.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
-| backoffice.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
-| backoffice.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
-| backoffice.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"100m"` |  |
-| backoffice.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating backoffice ingress resource. |
-| backoffice.name | string | `"mzinga-bo"` |  |
-| backoffice.otel_console_exporter | string | `"1"` |  |
-| backoffice.otel_log_level | string | `""` |  |
-| backoffice.publicURL | string | `""` |  |
-| backoffice.replicas | int | `1` |  |
-| backoffice.resources.limits.cpu | int | `1` |  |
-| backoffice.resources.limits.memory | string | `"500Mi"` |  |
-| backoffice.resources.requests.cpu | float | `0.5` |  |
-| backoffice.resources.requests.memory | string | `"250Mi"` |  |
-| backoffice.tolerations | list | `[]` |  |
-| backoffice.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
 | basedns | string | `"mzinga.io"` |  |
-| common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
 | containerPort | int | `3000` |  |
-| credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (MZINGA_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
-| credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* or MZINGA_PUBLIC_* variables, which end up in the admin bundle. |
-| credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold MZINGA_SECRET (or PAYLOAD_SECRET) and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
-| customTier | object | `{"backupFrequency":"daily","maxReplicas":null,"minReplicas":null}` | Settings for `tenant.tier: custom`. Like the other tiers, it uses its own volume, `persistence.volumes.custom` (claim `<tenant>-pvc-custom`). |
-| customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
-| customTier.maxReplicas | int | `nil` | api, backoffice and ws autoscale up to this many replicas when it is higher than `minReplicas`; when they are equal the replica count is fixed (required for the custom tier). |
-| customTier.minReplicas | int | `nil` | Replicas of api, backoffice, ws and the sample frontend (required for the custom tier). |
-| database.additionalOptions.api | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | The frontend API reads from the secondaries, with majority read concern (only data that can't be rolled back). |
-| database.additionalOptions.backoffice | string | `"readPreference=primary"` |  |
-| database.additionalOptions.ws | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | As `api`. The real-time service waits `ws.readDelayMs` after each change before reading it, so the secondaries have applied it. |
-| database.backup_enabled | bool | `true` |  |
-| database.cron_jobs.azure_storage.account | string | `""` |  |
-| database.cron_jobs.azure_storage.container | string | `""` |  |
-| database.cron_jobs.azure_storage.credentials_key | string | `""` |  |
-| database.cron_jobs.azure_storage.prefix | string | `""` |  |
-| database.cron_jobs.backup | string | `"mzinga-db-backup-job"` |  |
-| database.cron_jobs.configmap_scripts | string | `"mzinga-db-jobs-scripts"` |  |
-| database.cron_jobs.password | string | `""` | Password of the backup database user. Required when `database.backup_enabled` is true. |
-| database.cron_jobs.restore | string | `"mzinga-db-restore-job"` |  |
-| database.cron_jobs.scheduled_hour | int | `2` |  |
-| database.cron_jobs.secret | string | `"mzinga-db-jobs-secret"` |  |
-| database.cron_jobs.tolerations | list | `[]` |  |
-| database.cron_jobs.username | string | `"backup"` |  |
-| database.secretRef | string | `"mzinga-users-creds"` |  |
-| database.serviceURI | string | `"mongodb-psmdb-db-newesis.mongodb.svc.cluster.local"` |  |
-| database.uriSecret | object | `{"key":"uri","name":""}` | Complete MongoDB connection string in a Secret, instead of `serviceURI` and `secretRef`: for `mongodb+srv://` addresses, other ports or TLS options. It must name the database and have at least one option, e.g. `mongodb+srv://<user>:<password>@<host>/<database>?retryWrites=true`; `additionalOptions` are added to it. |
 | env | string | `"production"` |  |
-| events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
-| events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
-| events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |
-| exposure | object | `{"gateway":{"annotations":{},"labels":{},"parentRefs":[]},"publicMetrics":false,"type":"ingress"}` | How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster. |
-| exposure.gateway.annotations | object | `{}` | Annotations for every HTTPRoute. |
-| exposure.gateway.labels | object | `{}` | Labels for every HTTPRoute. |
-| exposure.gateway.parentRefs | list | `[]` | Gateways the HTTPRoutes attach to, required when `type` is `gateway`. TLS is terminated on the Gateway listener, e.g. `[{name: example-gateway, namespace: gateway-system, sectionName: https}]`. |
-| exposure.publicMetrics | bool | `false` | Route `/metrics` (port 8888) through the Ingress or HTTPRoute. By default metrics are reachable only inside the cluster. |
-| exposure.type | string | `"ingress"` | `ingress` (networking.k8s.io/v1 Ingress), `gateway` (Gateway API HTTPRoute) or `none`. |
-| first_user_hook.debug | bool | `false` |  |
-| first_user_hook.name | string | `"mzinga-first-user"` |  |
-| first_user_hook.tolerations | list | `[]` |  |
 | graphql_disable_displayground_in_production | string | `"1"` |  |
-| kestra | object | `{"affinity":{},"drainSeconds":60,"enabled":false,"existingSecret":"","externalDatabase":{"caSecret":{"key":"ca.crt","name":""},"cidrs":["0.0.0.0/0"],"database":"kestra","existingSecret":"","host":"","passwordKey":"password","port":5432,"sslMode":"require","username":"kestra"},"http":{"deniedAddresses":["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]},"image":{"registry":"ghcr.io","repository":"mzinga-io/mzinga-kestra","tag":"0.4.0"},"imagePullSecrets":[],"javaOpts":"-Xmx768m","name":"kestra","networkPolicy":{"enabled":true,"extraEgress":[],"internet":{"enabled":true,"except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","169.254.0.0/16"]},"rabbitmq":[]},"postgresql":{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"30 3 * * *"},"enabled":true,"image":{"registry":"docker.io","repository":"postgres","tag":"17-alpine"},"name":"kestra-postgresql","persistence":{"size":"8Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]},"resources":{"limits":{"memory":"1536Mi"},"requests":{"cpu":"100m","memory":"900Mi"}},"retentionDays":30,"terminationGracePeriodSeconds":90,"tolerations":[],"username":"mzinga@example.com","workerThreads":32}` | [Kestra](https://kestra.io), the engine for Mzinga pipelines. In preview, off by default. See [Kestra](#kestra). |
-| kestra.drainSeconds | int | `60` | Seconds Kestra waits for running tasks when it stops. |
-| kestra.enabled | bool | `false` | Install Kestra, and its PostgreSQL unless `kestra.postgresql.enabled` is false. |
-| kestra.existingSecret | string | `""` | Secret with `username` (an email address), `password` (at least one capital letter and one digit), `mzinga-api-key` (16 characters or more), `encryption-key` (32 bytes in base64) and, for the PostgreSQL installed here, `postgres-password`. Empty: `<name>-internal`, created when missing. |
-| kestra.externalDatabase | object | `{"caSecret":{"key":"ca.crt","name":""},"cidrs":["0.0.0.0/0"],"database":"kestra","existingSecret":"","host":"","passwordKey":"password","port":5432,"sslMode":"require","username":"kestra"}` | An existing PostgreSQL 14 or later, e.g. Amazon Aurora or Google Cloud SQL; used when `postgresql.enabled` is false. The database must exist and the user must own it; no superuser rights needed. Backups are yours. |
-| kestra.externalDatabase.caSecret.name | string | `""` | Secret with the CA certificate (PEM), e.g. the Amazon RDS bundle or the Cloud SQL server CA. |
-| kestra.externalDatabase.cidrs | list | `["0.0.0.0/0"]` | Address ranges the NetworkPolicy opens on `port`. Narrow it to the database's subnets. |
-| kestra.externalDatabase.existingSecret | string | `""` | Secret with the user's password. Required. |
-| kestra.externalDatabase.sslMode | string | `"require"` | disable, require, verify-ca or verify-full. The verify modes need `caSecret`. |
-| kestra.http.deniedAddresses | list | `["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]` | Addresses that the HTTP requests of pipelines can't reach, so that pipeline authors can't use Kestra to call services inside the cluster. Names that resolve to them are refused too. There is no list of exceptions: to allow an internal address, replace its range with narrower ones. |
-| kestra.image.repository | string | `"mzinga-io/mzinga-kestra"` | Kestra 2.0 (long-term support) with the plugins Mzinga uses. |
-| kestra.networkPolicy.enabled | bool | `true` | Limit what Kestra and its PostgreSQL can reach and who reaches them. Recommended, not required: it has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
-| kestra.networkPolicy.extraEgress | list | `[]` | More rules for Kestra's outgoing connections, for example to Kafka or an internal service. |
-| kestra.networkPolicy.internet.enabled | bool | `true` | Let pipelines reach addresses outside the cluster. |
-| kestra.networkPolicy.rabbitmq | list | `[]` | Where your RabbitMQ runs, as NetworkPolicy peers. Not needed for the RabbitMQ installed by this chart. |
-| kestra.postgresql.backup.keep | int | `7` | Dumps kept on the tenant volume, in `kestra/backups`. |
-| kestra.postgresql.enabled | bool | `true` | PostgreSQL for Kestra, installed only when `kestra.enabled` is true. Set to false to use your own: see `kestra.externalDatabase`. |
-| kestra.postgresql.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
-| kestra.retentionDays | int | `30` | Days that finished runs are kept. |
-| kestra.terminationGracePeriodSeconds | int | `90` | Must be greater than `drainSeconds`. |
-| kestra.username | string | `"mzinga@example.com"` | User name of Kestra's basic authentication (an email address). The password is generated. |
-| kestra.workerThreads | int | `32` | Tasks that Kestra works on at the same time. Each active pipeline that listens to a RabbitMQ queue or a Kafka topic keeps one thread busy (two for a moment when it changes), so Mzinga accepts (`workerThreads` - 8) / 2 of them: 12 by default. |
-| migrations | object | `{"job":{"activeDeadlineSeconds":1800,"backoffLimit":1,"enabled":true,"imagePullSecrets":[],"resources":{},"serviceAccountName":"","tolerations":[]}}` | Startup migrations before an upgrade. See [Startup migrations](#startup-migrations). |
-| migrations.job.activeDeadlineSeconds | int | `1800` | Seconds before the Job is stopped and the upgrade fails. |
-| migrations.job.backoffLimit | int | `1` | Retries of a failed run. |
-| migrations.job.enabled | bool | `true` | Run the startup migrations in a pre-upgrade hook Job (Argo CD: PreSync) with the api image, before the new pods roll out. The pods run the same migrations at start, so turning it off is safe. |
-| migrations.job.imagePullSecrets | list | `[]` | Image pull secrets of the Job, e.g. `[{name: acr-pull}]`, when the `default` ServiceAccount doesn't have them. |
-| migrations.job.serviceAccountName | string | `""` | ServiceAccount of the Job. Empty: the namespace's `default` ServiceAccount (the chart's own ServiceAccounts don't exist yet when Argo CD runs the hook for a first install). |
-| migrations.job.tolerations | list | `[]` | Tolerations added to `api.tolerations`. |
-| mongodb | object | `{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"0 2 * * *","size":"8Gi","storageClassName":""},"enabled":false,"existingAppSecret":"","existingSecret":"","image":{"registry":"docker.io","repository":"mongo","tag":""},"imagePullSecrets":[],"name":"mongodb","networkPolicy":{"enabled":true,"extraFrom":[]},"nodeSelector":{},"persistence":{"size":"8Gi","storageClassName":""},"replicas":3,"resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"400Mi"}},"tolerations":[]}` | MongoDB replica set installed with the chart, for minimal setups, tests and small volumes. For anything else use a MongoDB managed by an operator or a managed service, through `database`. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
-| mongodb.affinity | object | `{}` | Empty: members prefer different nodes and zones. |
-| mongodb.backup.enabled | bool | `true` | Daily `mongodump` to a volume of its own, in the same cluster. Copy it elsewhere if you need it to survive the cluster. |
-| mongodb.backup.keep | int | `7` | Number of dumps kept. |
-| mongodb.enabled | bool | `false` | Install MongoDB. `database.serviceURI`, `database.secretRef` and `database.backup_enabled` are then ignored. |
-| mongodb.existingAppSecret | string | `""` | Secret with `username`, `password` and `database` for Mzinga. Empty: `<name>-app`, created when missing. |
-| mongodb.existingSecret | string | `""` | Secret with `username`, `password` (root user) and `keyfile`. Empty: `<name>-root`, created when missing. |
-| mongodb.image.tag | string | `""` | Empty: the subchart's `appVersion`. |
-| mongodb.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
-| mongodb.networkPolicy.extraFrom | list | `[]` | Other clients to let in, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
-| mongodb.persistence.size | string | `"8Gi"` | Size of each member's volume. |
-| mongodb.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
-| mongodb.replicas | int | `3` | Members of the replica set: 3, or 1 for a test on a single node. Can grow from 1 to 3, not shrink. |
-| monitoring | object | `{"alerts":{"enabled":false,"oldestPendingSeconds":1800,"severity":"warning"},"labels":{},"podMonitor":{"enabled":false,"interval":"30s"}}` | Resources for the Prometheus Operator (its CRDs must be installed). See [Monitoring](#monitoring). |
-| monitoring.alerts.enabled | bool | `false` | Create a PrometheusRule with alerts for events that were not delivered or wait too long. Needs mzinga-apps 2.1. |
-| monitoring.alerts.oldestPendingSeconds | int | `1800` | Age of the oldest waiting event that raises `MzingaEventsDelayed`, in seconds. With the default retries an event is delivered or given up within about 25 minutes: raise it with `OUTBOX_MAX_ATTEMPTS`. |
-| monitoring.alerts.severity | string | `"warning"` | `severity` label of the alerts. |
-| monitoring.labels | object | `{}` | Labels of the PodMonitor and PrometheusRule, to match the selectors of your Prometheus, e.g. `release: kube-prometheus-stack`. |
-| monitoring.podMonitor.enabled | bool | `false` | Create a PodMonitor that scrapes `/metrics` (port 8888) of every Mzinga pod. |
-| nodePool.priority | string | `"Regular"` | `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws, the sample frontend and sync, using the Spot label of the cloud in `nodePool.spot.cloud`, or of the cloud configured in `storageClasses` (Azure, AWS or Google) when it is empty. The requirement is added to every required node selector term of the workload's `affinity`, or as a new term. |
-| nodePool.spot.cloud | string | `""` | `azure`, `aws` or `google`: the cloud whose Spot node label is required. Empty: the cloud configured in `storageClasses`. Set it when `storageClasses` is empty, for example with `persistence.manageVolumes: false`. |
-| nodePool.spot.tolerations[0].effect | string | `"NoSchedule"` |  |
-| nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
-| nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
-| nodePool.spot.tolerations[0].value | string | `"spot"` |  |
-| persistence | object | `{"manageVolumes":true,"volumes":{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}}` | Persistence section describe which volumes and claims will be created |
-| persistence.manageVolumes | bool | `true` | Create the tenant volumes: the `<tenant>-pvc-<name>` claims in `volumes`, the storage classes in `storageClasses` and, with no cloud storage class, the `local` StorageClass and a hostPath PersistentVolume. `false`: the chart creates none of them and the workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`, created outside the chart (for example by Terraform). `pvc_sync_hook` then needs the `basic`, `pro` and `ultra` claims. |
-| persistence.volumes | object | `{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}` | Volumes specification |
-| podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget for each workload that runs at least 2 replicas. |
-| podDisruptionBudget.maxUnavailable | int | `1` | Pods of a workload that may be unavailable during voluntary disruptions such as node drains. |
-| podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"AlwaysAllow"` | Allows evicting pods that aren't ready, so they don't block node drains (Kubernetes 1.27+). |
-| publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
-| pvc_sync_hook.debug | bool | `false` |  |
-| pvc_sync_hook.enabled | bool | `false` |  |
-| pvc_sync_hook.name | string | `"mzinga-pvc-sync"` |  |
-| pvc_sync_hook.tolerations | list | `[]` |  |
-| rabbitmq | object | `{"affinity":{},"config":"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n","enabled":false,"existingSecret":"","image":{"registry":"docker.io","repository":"rabbitmq","tag":""},"imagePullSecrets":[],"name":"rabbitmq","networkPolicy":{"enabled":true,"extraFrom":[]},"nodeSelector":{},"persistence":{"size":"4Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]}` | Single RabbitMQ installed with the chart, for minimal setups, tests and small volumes. For anything else use a RabbitMQ managed by an operator or a managed service. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
-| rabbitmq.config | string | `"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n"` | Lines added to `rabbitmq.conf`. Publishers wait above the memory limit; keep it well below `resources.limits.memory`. |
-| rabbitmq.enabled | bool | `false` | Install RabbitMQ and set `RABBITMQ_URL` for Mzinga. |
-| rabbitmq.existingSecret | string | `""` | Secret with `username`, `password` and `url` (`amqp://<username>:<password>@<name>:5672`). Empty: `<name>-app`, created when missing. RabbitMQ reads the user only at its first start. |
-| rabbitmq.image.tag | string | `""` | Empty: the subchart's `appVersion`. |
-| rabbitmq.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
-| rabbitmq.networkPolicy.extraFrom | list | `[]` | Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
-| rabbitmq.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
-| relay | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"mode":"app","name":"mzinga-relay","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Outbox relay: the loop in Mzinga that delivers events to webhooks and RabbitMQ. See [Outbox relay](#outbox-relay). |
-| relay.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
-| relay.mode | string | `"app"` | Where the relay runs. `app`: in the api and backoffice pods (each event is still taken by one pod). `dedicated`: in a separate Deployment `relay.name` with the api image, and off everywhere else. |
-| relay.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe and shares the work. |
-| restart | object | `{"enabled":true,"serviceAccount":{"imagePullSecrets":[],"name":""}}` | Rolling restart of api and backoffice from Mzinga: the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`. See "Restarting an instance" in the mzinga-apps README. |
-| restart.enabled | bool | `true` | Give api and backoffice a ServiceAccount with a Role that can only `get` and `patch` their own Deployments. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead. |
-| restart.serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images. |
-| restart.serviceAccount.name | string | `""` | ServiceAccount to create. Defaults to `<release>-mzinga`. |
-| rolloutOnEveryUpgrade | bool | `false` | Recreate every pod on every upgrade, even when nothing changed (the chart's former behaviour). Otherwise pods restart only when their spec or their ConfigMaps change. |
-| sampleFrontend.affinity | object | `{}` | Affinities for MZinga frontend service |
-| sampleFrontend.enabled | bool | `false` | Enable sample frontend for MZinga |
-| sampleFrontend.hostname | string | `""` | Public hostname. Empty: `sample-fe-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
-| sampleFrontend.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
-| sampleFrontend.image.registry | string | `"newesissrl.azurecr.io"` |  |
-| sampleFrontend.image.repository | string | `"mzinga/payload/sample-frontend"` |  |
-| sampleFrontend.image.tag | string | `""` |  |
-| sampleFrontend.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
-| sampleFrontend.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
-| sampleFrontend.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
-| sampleFrontend.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating frontend ingress resource. |
-| sampleFrontend.name | string | `"mzinga-sample-fe"` |  |
-| sampleFrontend.replicas | int | `1` |  |
-| sampleFrontend.tolerations | list | `[]` |  |
-| sampleFrontend.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
-| scheduler | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"intervalMs":null,"mode":"app","name":"mzinga-scheduler","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule. |
-| scheduler.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
-| scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |
-| scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
-| scheduler.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability. |
-| secret | string | `""` | MZINGA_SECRET of api and backoffice (sessions and encryption keys). Required unless `credentials.existingSecret` is set. Use a long random value, e.g. `openssl rand -hex 32`. |
-| sendgridApiKey | string | `""` |  |
-| storage | object | `{"config":{},"podLabels":{},"provider":"local","secretRef":"","serviceAccount":{"annotations":{},"create":false,"name":""}}` | Where api and backoffice store uploaded files. See "File Storage" in the mzinga-apps README. |
-| storage.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice, e.g. S3_BUCKET, S3_REGION, AZURE_STORAGE_CONTAINER_NAME, GCS_BUCKET, STORAGE_SIGNED_URL_EXPIRES_SECONDS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
-| storage.podLabels | object | `{}` | Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`. |
-| storage.provider | string | `"local"` | `local` (the tenant persistent volume), `s3`, `azure` or `gcs`. |
-| storage.secretRef | string | `""` | Name of an existing Secret with storage credentials, loaded with envFrom (e.g. S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, AZURE_STORAGE_CONNECTION_STRING, GCS_CREDENTIALS). Leave empty when using workload identity. |
-| storage.serviceAccount.annotations | object | `{}` | Annotations for the created service account, e.g. `eks.amazonaws.com/role-arn`, `iam.gke.io/gcp-service-account` or `azure.workload.identity/client-id`. |
-| storage.serviceAccount.create | bool | `false` | Create a service account for api and backoffice (for IRSA, GKE or Azure workload identity). |
-| storage.serviceAccount.name | string | `""` | Service account to create or use. Defaults to `<release>-storage` when `create` is true. |
-| storageClasses | object | `{"aws":{},"azure":{},"google":{}}` | Storage classes to be created for MZinga deployment. |
-| storageClasses.aws | object | `{}` | Storage classes to use AWS Elastic File system. refer to this documentation: https://aws.amazon.com/blogs/containers/introducing-efs-csi-dynamic-provisioning/ |
-| storageClasses.azure | object | `{}` | Storage classes to use Azure file shares. Refer to this documentation: https://learn.microsoft.com/en-us/azure/aks/azure-csi-files-storage-provision |
-| storageClasses.google | object | `{}` | Storage classes to use Google Filestore. refer to this documentation: https://cloud.google.com/filestore/docs/csi-driver#storage-class |
-| sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key | string | `"mzinga.io/tenants"` |  |
-| sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator | string | `"In"` |  |
-| sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].values[0] | string | `"true"` |  |
-| sync.enabled | bool | `false` |  |
-| sync.env | string | `"prod"` |  |
-| sync.existingSecret | string | `""` | Name of an existing Secret with MZINGA_API_KEY, REPOSITORY_PAT and ZITADEL_BEARER_TOKEN for the sync service. When set, `sync.mzinga.apiKey`, `sync.repository.pat` and `sync.zitadel.bearerToken` are ignored. |
-| sync.hostname | string | `""` | Public hostname. Empty: `sync.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
-| sync.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
-| sync.image.registry | string | `"newesissrl.azurecr.io"` |  |
-| sync.image.repository | string | `"mzinga-to-zitadel"` |  |
-| sync.image.tag | string | `""` |  |
-| sync.mzinga.apiKey | string | `""` | API client key of the sync service (Admin > API clients). Required with `sync.enabled`, unless `sync.existingSecret` is set. |
-| sync.name | string | `"mzinga-to-zitadel"` |  |
-| sync.nodePool.priority | string | `"Regular"` |  |
-| sync.nodePool.spot.tolerations[0].effect | string | `"NoSchedule"` |  |
-| sync.nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
-| sync.nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
-| sync.nodePool.spot.tolerations[0].value | string | `"spot"` |  |
-| sync.otel.consoleExporter | string | `"1"` |  |
-| sync.otel.disableTracing | string | `"0"` |  |
-| sync.otel.logLevel | string | `"debug"` |  |
-| sync.replicas | int | `1` |  |
-| sync.repository.baseUrl | string | `"https://dev.azure.com/newesis/Code%20Name%20MZinga"` |  |
-| sync.repository.commitsUrl | string | `"/_apis/git/repositories/infrastructure/commits?searchCriteria.%24top=1&searchCriteria.itemVersion.version=main&api-version=7.1-preview.1"` |  |
-| sync.repository.instancesUrl | string | `"/_apis/git/repositories/infrastructure/items?download=false&api-version=7.1-preview.1&scopePath=/__instances__/mzinga-prod.tfvars.json"` |  |
-| sync.repository.pat | string | `""` |  |
-| sync.repository.pushesUrl | string | `"/_apis/git/repositories/infrastructure/pushes?api-version=7.1-preview.2"` |  |
-| sync.repository.queueUrl | string | `"/_apis/pipelines/59/runs?api-version=7.1-preview.1"` |  |
-| sync.resources.limits.cpu | int | `1` |  |
-| sync.resources.limits.memory | string | `"500Mi"` |  |
-| sync.resources.requests.cpu | float | `0.5` |  |
-| sync.resources.requests.memory | string | `"250Mi"` |  |
-| sync.tolerations | list | `[]` |  |
-| sync.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
-| sync.zitadel.bearerToken | string | `""` |  |
-| telemetry.exporter_otlp_endpoint | string | `"http://opentelemetry-collector-mzinga.monitoring:4318"` |  |
-| telemetry.tempo_service_name | string | `"tempo.monitoring"` |  |
+| tenant.name | string | `"demo"` |  |
 | tenant.email | string | `"info@mzinga.io"` |  |
 | tenant.env | string | `"prod"` |  |
 | tenant.firstName | string | `"sample"` |  |
 | tenant.lastName | string | `"tenant"` |  |
-| tenant.name | string | `"demo"` |  |
 | tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case. |
-| tenant.site.bottomCardList.tag | string | `"people"` |  |
-| tenant.site.bottomCardList.title | string | `"Our People"` |  |
-| tenant.site.description | string | `"Demo frontend"` |  |
-| tenant.site.formPage.slug | string | `"contact-us"` |  |
-| tenant.site.formPage.title | string | `"Contact Us"` |  |
-| tenant.site.formPage.uri | string | `"/contact-us"` |  |
+| tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
 | tenant.site.title | string | `"Demo frontend"` |  |
 | tenant.site.titleSuffix | string | `"Demo frontend"` |  |
-| tenant.site.topCardList.tag | string | `"services"` |  |
+| tenant.site.description | string | `"Demo frontend"` |  |
 | tenant.site.topCardList.title | string | `"Our Services"` |  |
-| tenant.site.topPage.slug | string | `"about-us"` |  |
+| tenant.site.topCardList.tag | string | `"services"` |  |
+| tenant.site.bottomCardList.title | string | `"Our People"` |  |
+| tenant.site.bottomCardList.tag | string | `"people"` |  |
 | tenant.site.topPage.title | string | `"About Us"` |  |
+| tenant.site.topPage.slug | string | `"about-us"` |  |
 | tenant.site.topPage.uri | string | `"/about-us"` |  |
-| tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
-| tolerations | list | `[]` |  |
-| topologySpread.enabled | bool | `true` | Spread the pods of each workload across nodes and zones. |
-| topologySpread.maxSkew | int | `1` |  |
-| topologySpread.topologyKeys | list | `["kubernetes.io/hostname","topology.kubernetes.io/zone"]` | Topology domains to spread across. Zones only apply to clusters with zone labels. |
-| topologySpread.whenUnsatisfiable | string | `"ScheduleAnyway"` | `ScheduleAnyway` is a preference: pods still start on single-node or single-zone clusters. |
-| ws.affinity | object | `{}` | Affinities for MZinga websocket service |
-| ws.allowedOrigins | list | `[]` | Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`. Tokens and API keys work from any origin. |
-| ws.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
+| tenant.site.formPage.title | string | `"Contact Us"` |  |
+| tenant.site.formPage.slug | string | `"contact-us"` |  |
+| tenant.site.formPage.uri | string | `"/contact-us"` |  |
+| nodePool.priority | string | `"Regular"` | `Regular` or `Spot`. `Spot` adds `nodePool.spot.tolerations` and requires Spot nodes in the node affinity of api, backoffice, ws, the sample frontend and sync, using the Spot label of the cloud in `nodePool.spot.cloud`, or of the cloud configured in `storageClasses` (Azure, AWS or Google) when it is empty. The requirement is added to every required node selector term of the workload's `affinity`, or as a new term. |
+| nodePool.spot.cloud | string | `""` | `azure`, `aws` or `google`: the cloud whose Spot node label is required. Empty: the cloud configured in `storageClasses`. Set it when `storageClasses` is empty, for example with `persistence.manageVolumes: false`. |
+| nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
+| nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
+| nodePool.spot.tolerations[0].value | string | `"spot"` |  |
+| nodePool.spot.tolerations[0].effect | string | `"NoSchedule"` |  |
+| customTier | object | `{"backupFrequency":"daily","maxReplicas":null,"minReplicas":null}` | Settings for `tenant.tier: custom`. Like the other tiers, it uses its own volume, `persistence.volumes.custom` (claim `<tenant>-pvc-custom`). |
+| customTier.minReplicas | int | `nil` | Replicas of api, backoffice, ws and the sample frontend (required for the custom tier). |
+| customTier.maxReplicas | int | `nil` | api, backoffice and ws autoscale up to this many replicas when it is higher than `minReplicas`; when they are equal the replica count is fixed (required for the custom tier). |
+| customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
+| secret | string | `""` | MZINGA_SECRET of api and backoffice (sessions and encryption keys). Required unless `credentials.existingSecret` is set. Use a long random value, e.g. `openssl rand -hex 32`. |
+| sendgridApiKey | string | `""` |  |
+| credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (MZINGA_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
+| credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold MZINGA_SECRET (or PAYLOAD_SECRET) and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
+| credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* or MZINGA_PUBLIC_* variables, which end up in the admin bundle. |
+| publicServerURL | string | `"https://admin-demo.mzinga.io"` |  |
+| database.secretRef | string | `"mzinga-users-creds"` |  |
+| database.serviceURI | string | `"mongodb-psmdb-db-newesis.mongodb.svc.cluster.local"` |  |
+| database.uriSecret | object | `{"key":"uri","name":""}` | Complete MongoDB connection string in a Secret, instead of `serviceURI` and `secretRef`: for `mongodb+srv://` addresses, other ports or TLS options. It must name the database and have at least one option, e.g. `mongodb+srv://<user>:<password>@<host>/<database>?retryWrites=true`; `additionalOptions` are added to it. |
+| database.additionalOptions.api | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | The frontend API reads from the secondaries, with majority read concern (only data that can't be rolled back). |
+| database.additionalOptions.backoffice | string | `"readPreference=primary"` |  |
+| database.additionalOptions.ws | string | `"readPreference=secondaryPreferred&readConcernLevel=majority"` | As `api`. The real-time service waits `ws.readDelayMs` after each change before reading it, so the secondaries have applied it. |
+| database.backup_enabled | bool | `true` |  |
+| database.cron_jobs.username | string | `"backup"` |  |
+| database.cron_jobs.password | string | `""` | Password of the backup database user. Required when `database.backup_enabled` is true. |
+| database.cron_jobs.configmap_scripts | string | `"mzinga-db-jobs-scripts"` |  |
+| database.cron_jobs.secret | string | `"mzinga-db-jobs-secret"` |  |
+| database.cron_jobs.azure_storage.account | string | `""` |  |
+| database.cron_jobs.azure_storage.container | string | `""` |  |
+| database.cron_jobs.azure_storage.prefix | string | `""` |  |
+| database.cron_jobs.azure_storage.credentials_key | string | `""` |  |
+| database.cron_jobs.backup | string | `"mzinga-db-backup-job"` |  |
+| database.cron_jobs.restore | string | `"mzinga-db-restore-job"` |  |
+| database.cron_jobs.scheduled_hour | int | `2` |  |
+| database.cron_jobs.tolerations | list | `[]` |  |
+| mongodb | object | `{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"0 2 * * *","size":"8Gi","storageClassName":""},"enabled":false,"existingAppSecret":"","existingSecret":"","image":{"registry":"docker.io","repository":"mongo","tag":""},"imagePullSecrets":[],"name":"mongodb","networkPolicy":{"enabled":true,"extraFrom":[]},"nodeSelector":{},"persistence":{"size":"8Gi","storageClassName":""},"replicas":3,"resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"400Mi"}},"tolerations":[]}` | MongoDB replica set installed with the chart, for minimal setups, tests and small volumes. For anything else use a MongoDB managed by an operator or a managed service, through `database`. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
+| mongodb.enabled | bool | `false` | Install MongoDB. `database.serviceURI`, `database.secretRef` and `database.backup_enabled` are then ignored. |
+| mongodb.image.tag | string | `""` | Empty: the subchart's `appVersion`. |
+| mongodb.replicas | int | `3` | Members of the replica set: 3, or 1 for a test on a single node. Can grow from 1 to 3, not shrink. |
+| mongodb.existingSecret | string | `""` | Secret with `username`, `password` (root user) and `keyfile`. Empty: `<name>-root`, created when missing. |
+| mongodb.existingAppSecret | string | `""` | Secret with `username`, `password` and `database` for Mzinga. Empty: `<name>-app`, created when missing. |
+| mongodb.persistence.size | string | `"8Gi"` | Size of each member's volume. |
+| mongodb.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
+| mongodb.backup.enabled | bool | `true` | Daily `mongodump` to a volume of its own, in the same cluster. Copy it elsewhere if you need it to survive the cluster. |
+| mongodb.backup.keep | int | `7` | Number of dumps kept. |
+| mongodb.affinity | object | `{}` | Empty: members prefer different nodes and zones. |
+| mongodb.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
+| mongodb.networkPolicy.extraFrom | list | `[]` | Other clients to let in, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
+| rabbitmq | object | `{"affinity":{},"config":"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n","enabled":false,"existingSecret":"","image":{"registry":"docker.io","repository":"rabbitmq","tag":""},"imagePullSecrets":[],"name":"rabbitmq","networkPolicy":{"enabled":true,"extraFrom":[]},"nodeSelector":{},"persistence":{"size":"4Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]}` | Single RabbitMQ installed with the chart, for minimal setups, tests and small volumes. For anything else use a RabbitMQ managed by an operator or a managed service. See [MongoDB and RabbitMQ](#mongodb-and-rabbitmq). |
+| rabbitmq.enabled | bool | `false` | Install RabbitMQ and set `RABBITMQ_URL` for Mzinga. |
+| rabbitmq.image.tag | string | `""` | Empty: the subchart's `appVersion`. |
+| rabbitmq.existingSecret | string | `""` | Secret with `username`, `password` and `url` (`amqp://<username>:<password>@<name>:5672`). Empty: `<name>-app`, created when missing. RabbitMQ reads the user only at its first start. |
+| rabbitmq.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
+| rabbitmq.config | string | `"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n"` | Lines added to `rabbitmq.conf`. Publishers wait above the memory limit; keep it well below `resources.limits.memory`. |
+| rabbitmq.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
+| rabbitmq.networkPolicy.extraFrom | list | `[]` | Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
+| kestra | object | `{"affinity":{},"drainSeconds":60,"enabled":false,"existingSecret":"","externalDatabase":{"caSecret":{"key":"ca.crt","name":""},"cidrs":["0.0.0.0/0"],"database":"kestra","existingSecret":"","host":"","passwordKey":"password","port":5432,"sslMode":"require","username":"kestra"},"http":{"deniedAddresses":["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]},"image":{"registry":"ghcr.io","repository":"mzinga-io/mzinga-kestra","tag":"0.4.0"},"imagePullSecrets":[],"javaOpts":"-Xmx768m","name":"kestra","networkPolicy":{"enabled":true,"extraEgress":[],"internet":{"enabled":true,"except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","169.254.0.0/16"]},"rabbitmq":[]},"postgresql":{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"30 3 * * *"},"enabled":true,"image":{"registry":"docker.io","repository":"postgres","tag":"17-alpine"},"name":"kestra-postgresql","persistence":{"size":"8Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]},"resources":{"limits":{"memory":"1536Mi"},"requests":{"cpu":"100m","memory":"900Mi"}},"retentionDays":30,"terminationGracePeriodSeconds":90,"tolerations":[],"username":"mzinga@example.com","workerThreads":32}` | [Kestra](https://kestra.io), the engine for Mzinga pipelines. In preview, off by default. See [Kestra](#kestra). |
+| kestra.enabled | bool | `false` | Install Kestra, and its PostgreSQL unless `kestra.postgresql.enabled` is false. |
+| kestra.image.repository | string | `"mzinga-io/mzinga-kestra"` | Kestra 2.0 (long-term support) with the plugins Mzinga uses. |
+| kestra.username | string | `"mzinga@example.com"` | User name of Kestra's basic authentication (an email address). The password is generated. |
+| kestra.existingSecret | string | `""` | Secret with `username` (an email address), `password` (at least one capital letter and one digit), `mzinga-api-key` (16 characters or more), `encryption-key` (32 bytes in base64) and, for the PostgreSQL installed here, `postgres-password`. Empty: `<name>-internal`, created when missing. |
+| kestra.workerThreads | int | `32` | Tasks that Kestra works on at the same time. Each active pipeline that listens to a RabbitMQ queue or a Kafka topic keeps one thread busy (two for a moment when it changes), so Mzinga accepts (`workerThreads` - 8) / 2 of them: 12 by default. |
+| kestra.retentionDays | int | `30` | Days that finished runs are kept. |
+| kestra.drainSeconds | int | `60` | Seconds Kestra waits for running tasks when it stops. |
+| kestra.terminationGracePeriodSeconds | int | `90` | Must be greater than `drainSeconds`. |
+| kestra.http.deniedAddresses | list | `["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]` | Addresses that the HTTP requests of pipelines can't reach, so that pipeline authors can't use Kestra to call services inside the cluster. Names that resolve to them are refused too. There is no list of exceptions: to allow an internal address, replace its range with narrower ones. |
+| kestra.postgresql.enabled | bool | `true` | PostgreSQL for Kestra, installed only when `kestra.enabled` is true. Set to false to use your own: see `kestra.externalDatabase`. |
+| kestra.postgresql.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
+| kestra.postgresql.backup.keep | int | `7` | Dumps kept on the tenant volume, in `kestra/backups`. |
+| kestra.externalDatabase | object | `{"caSecret":{"key":"ca.crt","name":""},"cidrs":["0.0.0.0/0"],"database":"kestra","existingSecret":"","host":"","passwordKey":"password","port":5432,"sslMode":"require","username":"kestra"}` | An existing PostgreSQL 14 or later, e.g. Amazon Aurora or Google Cloud SQL; used when `postgresql.enabled` is false. The database must exist and the user must own it; no superuser rights needed. Backups are yours. |
+| kestra.externalDatabase.existingSecret | string | `""` | Secret with the user's password. Required. |
+| kestra.externalDatabase.sslMode | string | `"require"` | disable, require, verify-ca or verify-full. The verify modes need `caSecret`. |
+| kestra.externalDatabase.caSecret.name | string | `""` | Secret with the CA certificate (PEM), e.g. the Amazon RDS bundle or the Cloud SQL server CA. |
+| kestra.externalDatabase.cidrs | list | `["0.0.0.0/0"]` | Address ranges the NetworkPolicy opens on `port`. Narrow it to the database's subnets. |
+| kestra.networkPolicy.enabled | bool | `true` | Limit what Kestra and its PostgreSQL can reach and who reaches them. Recommended, not required: it has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
+| kestra.networkPolicy.rabbitmq | list | `[]` | Where your RabbitMQ runs, as NetworkPolicy peers. Not needed for the RabbitMQ installed by this chart. |
+| kestra.networkPolicy.internet.enabled | bool | `true` | Let pipelines reach addresses outside the cluster. |
+| kestra.networkPolicy.extraEgress | list | `[]` | More rules for Kestra's outgoing connections, for example to Kafka or an internal service. |
+| first_user_hook.name | string | `"mzinga-first-user"` |  |
+| first_user_hook.debug | bool | `false` |  |
+| first_user_hook.tolerations | list | `[]` |  |
+| pvc_sync_hook.name | string | `"mzinga-pvc-sync"` |  |
+| pvc_sync_hook.debug | bool | `false` |  |
+| pvc_sync_hook.enabled | bool | `false` |  |
+| pvc_sync_hook.tolerations | list | `[]` |  |
+| scheduler | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"intervalMs":null,"mode":"app","name":"mzinga-scheduler","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule. |
+| scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
+| scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |
+| scheduler.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe (each slot fires once) and only adds availability. |
+| scheduler.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
+| relay | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"mode":"app","name":"mzinga-relay","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Outbox relay: the loop in Mzinga that delivers events to webhooks and RabbitMQ. See [Outbox relay](#outbox-relay). |
+| relay.mode | string | `"app"` | Where the relay runs. `app`: in the api and backoffice pods (each event is still taken by one pod). `dedicated`: in a separate Deployment `relay.name` with the api image, and off everywhere else. |
+| relay.replicas | int | `1` | Replicas of the dedicated Deployment. More than one is safe and shares the work. |
+| relay.image | object | `{"registry":"","repository":"","tag":""}` | Image of the dedicated Deployment. Empty fields use `api.image`. |
+| monitoring | object | `{"alerts":{"enabled":false,"oldestPendingSeconds":1800,"severity":"warning"},"labels":{},"podMonitor":{"enabled":false,"interval":"30s"}}` | Resources for the Prometheus Operator (its CRDs must be installed). See [Monitoring](#monitoring). |
+| monitoring.labels | object | `{}` | Labels of the PodMonitor and PrometheusRule, to match the selectors of your Prometheus, e.g. `release: kube-prometheus-stack`. |
+| monitoring.podMonitor.enabled | bool | `false` | Create a PodMonitor that scrapes `/metrics` (port 8888) of every Mzinga pod. |
+| monitoring.alerts.enabled | bool | `false` | Create a PrometheusRule with alerts for events that were not delivered or wait too long. Needs mzinga-apps 2.1. |
+| monitoring.alerts.severity | string | `"warning"` | `severity` label of the alerts. |
+| monitoring.alerts.oldestPendingSeconds | int | `1800` | Age of the oldest waiting event that raises `MzingaEventsDelayed`, in seconds. With the default retries an event is delivered or given up within about 25 minutes: raise it with `OUTBOX_MAX_ATTEMPTS`. |
+| common.name | string | `"mzinga-common"` | Name of the ConfigMap with the settings shared by api and backoffice. |
+| backoffice.name | string | `"mzinga-bo"` |  |
+| backoffice.hostname | string | `""` | Public hostname. Empty: `admin-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
+| backoffice.replicas | int | `1` |  |
+| backoffice.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-backoffice","tag":""}` | Image of the backoffice. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/backoffice`) until it is retired. |
+| backoffice.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
+| backoffice.publicURL | string | `""` |  |
+| backoffice.tolerations | list | `[]` |  |
+| backoffice.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating backoffice ingress resource. |
+| backoffice.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
+| backoffice.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
+| backoffice.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
+| backoffice.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"100m"` |  |
+| backoffice.affinity | object | `{}` | Affinities for MZinga backoffice service |
+| backoffice.resources.requests.memory | string | `"250Mi"` |  |
+| backoffice.resources.requests.cpu | float | `0.5` |  |
+| backoffice.resources.limits.memory | string | `"500Mi"` |  |
+| backoffice.resources.limits.cpu | int | `1` |  |
+| backoffice.customization | object | `{}` | Environment of the backoffice (ConfigMap). Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` when neither name of the variable is set here; set a key to `null` to leave the variable out. The admin UI shows the Mzinga logo and mark; `MZINGA_PUBLIC_CUSTOM_LOGO_SRC` and `MZINGA_PUBLIC_CUSTOM_ICON_SRC` replace them with image URLs. |
+| backoffice.otel_log_level | string | `""` |  |
+| backoffice.otel_console_exporter | string | `"1"` |  |
+| backoffice.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
+| backoffice.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| backoffice.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
+| api.name | string | `"mzinga-api"` |  |
+| api.hostname | string | `""` | Public hostname. Empty: `api-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
+| api.replicas | int | `1` |  |
+| api.image | object | `{"registry":"ghcr.io","repository":"mzinga-io/mzinga-api","tag":""}` | Image of the API. The official images are on the GitHub container registry; the same tags are on the legacy registry `newesissrl.azurecr.io` (repository `mzinga/payload/gh/api`) until it is retired. |
+| api.image.tag | string | `""` | Image tag. Empty: the chart `appVersion` (the mzinga-apps release this chart version ships). |
+| api.publicURL | string | `""` |  |
+| api.tolerations | list | `[]` |  |
+| api.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating api ingress resource. |
+| api.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
+| api.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
+| api.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
+| api.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"100m"` |  |
+| api.affinity | object | `{}` | Affinities for MZinga api service |
+| api.resources.requests.memory | string | `"250Mi"` |  |
+| api.resources.requests.cpu | float | `0.5` |  |
+| api.resources.limits.memory | string | `"500Mi"` |  |
+| api.resources.limits.cpu | int | `1` |  |
+| api.customization | object | `{}` | Environment of the api (ConfigMap), also used by `ws` and the dedicated scheduler. Use the `MZINGA_` names (the `PAYLOAD_` names work until Mzinga 3.0). The chart adds `MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS: organizations,projects,environments,assets` when neither name is set here; set it to `null` to leave it out. |
+| api.otel_log_level | string | `""` |  |
+| api.otel_console_exporter | string | `"1"` |  |
+| api.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
+| api.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| api.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
+| storage | object | `{"config":{},"podLabels":{},"provider":"local","secretRef":"","serviceAccount":{"annotations":{},"create":false,"name":""}}` | Where api and backoffice store uploaded files. See "File Storage" in the mzinga-apps README. |
+| storage.provider | string | `"local"` | `local` (the tenant persistent volume), `s3`, `azure` or `gcs`. |
+| storage.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice, e.g. S3_BUCKET, S3_REGION, AZURE_STORAGE_CONTAINER_NAME, GCS_BUCKET, STORAGE_SIGNED_URL_EXPIRES_SECONDS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
+| storage.secretRef | string | `""` | Name of an existing Secret with storage credentials, loaded with envFrom (e.g. S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, AZURE_STORAGE_CONNECTION_STRING, GCS_CREDENTIALS). Leave empty when using workload identity. |
+| storage.serviceAccount.create | bool | `false` | Create a service account for api and backoffice (for IRSA, GKE or Azure workload identity). |
+| storage.serviceAccount.name | string | `""` | Service account to create or use. Defaults to `<release>-storage` when `create` is true. |
+| storage.serviceAccount.annotations | object | `{}` | Annotations for the created service account, e.g. `eks.amazonaws.com/role-arn`, `iam.gke.io/gcp-service-account` or `azure.workload.identity/client-id`. |
+| storage.podLabels | object | `{}` | Extra labels for api and backoffice pods, e.g. `azure.workload.identity/use: "true"`. |
+| restart | object | `{"enabled":true,"serviceAccount":{"imagePullSecrets":[],"name":""}}` | Rolling restart of api and backoffice from Mzinga: the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`. See "Restarting an instance" in the mzinga-apps README. |
+| restart.enabled | bool | `true` | Give api and backoffice a ServiceAccount with a Role that can only `get` and `patch` their own Deployments. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead. |
+| restart.serviceAccount.name | string | `""` | ServiceAccount to create. Defaults to `<release>-mzinga`. |
+| restart.serviceAccount.imagePullSecrets | list | `[]` | Image pull secrets for the created ServiceAccount, e.g. `[{name: acr-pull}]`. Needed when the namespace's `default` ServiceAccount carries the pull secrets for the Mzinga images. |
+| migrations | object | `{"job":{"activeDeadlineSeconds":1800,"backoffLimit":1,"enabled":true,"imagePullSecrets":[],"resources":{},"serviceAccountName":"","tolerations":[]}}` | Startup migrations before an upgrade. See [Startup migrations](#startup-migrations). |
+| migrations.job.enabled | bool | `true` | Run the startup migrations in a pre-upgrade hook Job (Argo CD: PreSync) with the api image, before the new pods roll out. The pods run the same migrations at start, so turning it off is safe. |
+| migrations.job.activeDeadlineSeconds | int | `1800` | Seconds before the Job is stopped and the upgrade fails. |
+| migrations.job.backoffLimit | int | `1` | Retries of a failed run. |
+| migrations.job.serviceAccountName | string | `""` | ServiceAccount of the Job. Empty: the namespace's `default` ServiceAccount (the chart's own ServiceAccounts don't exist yet when Argo CD runs the hook for a first install). |
+| migrations.job.imagePullSecrets | list | `[]` | Image pull secrets of the Job, e.g. `[{name: acr-pull}]`, when the `default` ServiceAccount doesn't have them. |
+| migrations.job.tolerations | list | `[]` | Tolerations added to `api.tolerations`. |
+| events | object | `{"config":{},"secretRef":""}` | Event delivery settings for api and backoffice. See "Event subscriptions" and "Guaranteed delivery (outbox)" in the mzinga-apps README. |
+| events.config | object | `{}` | Non-secret settings, passed as environment variables to api and backoffice. Only `HOOKS_*` and `OUTBOX_*` keys, e.g. HOOKS_ALLOWED_URL_PATTERNS, HOOKS_REQUIRE_HTTPS, OUTBOX_RELAY_ENABLED, OUTBOX_MAX_ATTEMPTS, OUTBOX_RETENTION_DAYS. Credentials are rejected here: put them in the Secret named by `secretRef`. |
+| events.secretRef | string | `""` | Name of an existing Secret loaded with envFrom, e.g. with MZINGA_SECRETS_KEY (encrypts the signing secrets of event subscriptions) and HOOKS_SIGNING_SECRET (signs v2 deliveries of HOOKSURL_* subscriptions). |
+| ws.enabled | bool | `false` | Enable the real-time (WebSocket) deployment: the api image with `MZINGA_MODE=realtime`. See [Real-time](#real-time). |
+| ws.name | string | `"mzinga-ws"` |  |
+| ws.hostname | string | `""` | Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
+| ws.replicas | int | `1` |  |
+| ws.image | object | `{"registry":"","repository":"","tag":""}` | Image. Empty fields use `api.image`. |
 | ws.collections | list | `[]` | Collections clients may subscribe to (`REALTIME_COLLECTIONS`). Empty: any collection the client can read. |
+| ws.defaultCollections | list | `["alerts"]` | Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`). `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`. |
+| ws.allowedOrigins | list | `[]` | Origins whose session cookie is accepted when a socket connects (`REALTIME_ALLOWED_ORIGINS`), e.g. `https://www.example.com`. Tokens and API keys work from any origin. |
+| ws.readDelayMs | int | `2000` | Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. |
 | ws.connectionLimits | object | `{"perClient":100,"requestsPerSecond":20}` | Limits per client IP address on the ws Ingress (ingress-nginx `limit-connections` and `limit-rps`; not applied with `exposure.type: gateway`). 0 turns a limit off. Clients behind one NAT or proxy share an address, so keep them generous. |
 | ws.connectionLimits.perClient | int | `100` | Open connections per client address. |
 | ws.connectionLimits.requestsPerSecond | int | `20` | Requests per second per client address (handshakes and long-polling requests; a WebSocket counts once). Bursts up to 5 times this are allowed. |
-| ws.customization | object | `{}` |  |
-| ws.defaultCollections | list | `["alerts"]` | Collections every socket is subscribed to when it connects (`REALTIME_DEFAULT_COLLECTIONS`). `alerts` keeps clients of the earlier WebSocket service working without sending `subscribe`. |
-| ws.enabled | bool | `false` | Enable the real-time (WebSocket) deployment: the api image with `MZINGA_MODE=realtime`. See [Real-time](#real-time). |
-| ws.hostname | string | `""` | Public hostname. Empty: `ws-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
-| ws.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
-| ws.image | object | `{"registry":"","repository":"","tag":""}` | Image. Empty fields use `api.image`. |
+| ws.tolerations | list | `[]` |  |
 | ws.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
 | ws.ingress.annotations."kubernetes.io/ingress.class" | string | `"nginx"` |  |
 | ws.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
-| ws.ingress.annotations."nginx.ingress.kubernetes.io/affinity" | string | `"cookie"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-body-size" | string | `"1m"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-read-timeout" | string | `"7200"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/proxy-send-timeout" | string | `"7200"` |  |
+| ws.ingress.annotations."nginx.ingress.kubernetes.io/affinity" | string | `"cookie"` |  |
 | ws.ingress.annotations."nginx.ingress.kubernetes.io/session-cookie-name" | string | `"mzinga-ws"` |  |
-| ws.name | string | `"mzinga-ws"` |  |
-| ws.otel_console_exporter | string | `"1"` |  |
-| ws.otel_log_level | string | `""` |  |
-| ws.readDelayMs | int | `2000` | Wait after each change before reading it, in milliseconds (`REALTIME_READ_DELAY_MS`), so the secondaries have applied it. |
-| ws.replicas | int | `1` |  |
-| ws.resources.limits.cpu | int | `1` |  |
-| ws.resources.limits.memory | string | `"500Mi"` |  |
-| ws.resources.requests.cpu | float | `0.5` |  |
+| ws.affinity | object | `{}` | Affinities for MZinga websocket service |
 | ws.resources.requests.memory | string | `"250Mi"` |  |
-| ws.tolerations | list | `[]` |  |
+| ws.resources.requests.cpu | float | `0.5` |  |
+| ws.resources.limits.memory | string | `"500Mi"` |  |
+| ws.resources.limits.cpu | int | `1` |  |
+| ws.customization | object | `{}` |  |
+| ws.otel_log_level | string | `""` |  |
+| ws.otel_console_exporter | string | `"1"` |  |
+| ws.autoscaling | object | `{"enabled":null,"maxReplicas":null,"minReplicas":null}` | HPA settings. Empty values use the tenant tier defaults: pro 3-5 replicas, ultra `replicas`-7, basic no HPA. Set `enabled: true` and `maxReplicas` to autoscale on the basic tier. |
 | ws.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
-| zitadel_database.backup_enabled | bool | `false` |  |
-| zitadel_database.configmap_scripts | string | `"zitadel-db-jobs-scripts"` |  |
-| zitadel_database.debug | bool | `true` |  |
+| ws.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
+| sampleFrontend.enabled | bool | `false` | Enable sample frontend for MZinga |
+| sampleFrontend.name | string | `"mzinga-sample-fe"` |  |
+| sampleFrontend.hostname | string | `""` | Public hostname. Empty: `sample-fe-<tenant>.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
+| sampleFrontend.replicas | int | `1` |  |
+| sampleFrontend.image.repository | string | `"mzinga/payload/sample-frontend"` |  |
+| sampleFrontend.image.tag | string | `""` |  |
+| sampleFrontend.image.registry | string | `"newesissrl.azurecr.io"` |  |
+| sampleFrontend.ingress.class | string | `"nginx"` | Name of the ingress class that will be used when creating frontend ingress resource. |
+| sampleFrontend.ingress.annotations."cert-manager.io/cluster-issuer" | string | `"letsencrypt-production"` |  |
+| sampleFrontend.ingress.annotations."kubernetes.io/ingress.allow-http" | string | `"false"` |  |
+| sampleFrontend.ingress.annotations."kubernetes.io/tls-acme" | string | `"true"` |  |
+| sampleFrontend.tolerations | list | `[]` |  |
+| sampleFrontend.affinity | object | `{}` | Affinities for MZinga frontend service |
+| sampleFrontend.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| sampleFrontend.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
+| sync.enabled | bool | `false` |  |
+| sync.name | string | `"mzinga-to-zitadel"` |  |
+| sync.hostname | string | `""` | Public hostname. Empty: `sync.<basedns>`. Can use templates, e.g. `"{{ .Values.tenant.name }}.example.com"`. |
+| sync.replicas | int | `1` |  |
+| sync.env | string | `"prod"` |  |
+| sync.image.repository | string | `"mzinga-to-zitadel"` |  |
+| sync.image.tag | string | `""` |  |
+| sync.image.registry | string | `"newesissrl.azurecr.io"` |  |
+| sync.otel.disableTracing | string | `"0"` |  |
+| sync.otel.consoleExporter | string | `"1"` |  |
+| sync.otel.logLevel | string | `"debug"` |  |
+| sync.mzinga.apiKey | string | `""` | API client key of the sync service (Admin > API clients). Required with `sync.enabled`, unless `sync.existingSecret` is set. |
+| sync.repository.baseUrl | string | `"https://dev.azure.com/newesis/Code%20Name%20MZinga"` |  |
+| sync.repository.instancesUrl | string | `"/_apis/git/repositories/infrastructure/items?download=false&api-version=7.1-preview.1&scopePath=/__instances__/mzinga-prod.tfvars.json"` |  |
+| sync.repository.commitsUrl | string | `"/_apis/git/repositories/infrastructure/commits?searchCriteria.%24top=1&searchCriteria.itemVersion.version=main&api-version=7.1-preview.1"` |  |
+| sync.repository.pushesUrl | string | `"/_apis/git/repositories/infrastructure/pushes?api-version=7.1-preview.2"` |  |
+| sync.repository.queueUrl | string | `"/_apis/pipelines/59/runs?api-version=7.1-preview.1"` |  |
+| sync.repository.pat | string | `""` |  |
+| sync.zitadel.bearerToken | string | `""` |  |
+| sync.existingSecret | string | `""` | Name of an existing Secret with MZINGA_API_KEY, REPOSITORY_PAT and ZITADEL_BEARER_TOKEN for the sync service. When set, `sync.mzinga.apiKey`, `sync.repository.pat` and `sync.zitadel.bearerToken` are ignored. |
+| sync.nodePool.priority | string | `"Regular"` |  |
+| sync.nodePool.spot.tolerations[0].key | string | `"kubernetes.azure.com/scalesetpriority"` |  |
+| sync.nodePool.spot.tolerations[0].operator | string | `"Equal"` |  |
+| sync.nodePool.spot.tolerations[0].value | string | `"spot"` |  |
+| sync.nodePool.spot.tolerations[0].effect | string | `"NoSchedule"` |  |
+| sync.resources.requests.memory | string | `"250Mi"` |  |
+| sync.resources.requests.cpu | float | `0.5` |  |
+| sync.resources.limits.memory | string | `"500Mi"` |  |
+| sync.resources.limits.cpu | int | `1` |  |
+| sync.tolerations | list | `[]` |  |
+| sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key | string | `"mzinga.io/tenants"` |  |
+| sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].operator | string | `"In"` |  |
+| sync.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].values[0] | string | `"true"` |  |
+| sync.topologySpreadConstraints | list | `[]` | Replaces the default `topologySpread` constraints for this workload. |
+| sync.httpRoute | object | `{"annotations":{},"timeouts":{}}` | HTTPRoute settings, used when `exposure.type` is `gateway`. `timeouts` is the Gateway API HTTPRouteTimeouts object, e.g. `{request: 600s}`. |
 | zitadel_database.name | string | `"zitadel-db"` |  |
+| zitadel_database.backup_enabled | bool | `false` |  |
+| zitadel_database.secret | string | `"zitadel-database-jobs-secret"` |  |
+| zitadel_database.configmap_scripts | string | `"zitadel-db-jobs-scripts"` |  |
 | zitadel_database.psql_host | string | `"postgresql-hl.zitadel"` |  |
 | zitadel_database.psql_port | string | `"5432"` |  |
-| zitadel_database.psql_postgres_password | string | `""` | Required when `zitadel_database.backup_enabled` is true. |
 | zitadel_database.psql_postgres_user | string | `"postgres"` |  |
-| zitadel_database.secret | string | `"zitadel-database-jobs-secret"` |  |
+| zitadel_database.psql_postgres_password | string | `""` | Required when `zitadel_database.backup_enabled` is true. |
+| zitadel_database.debug | bool | `true` |  |
 | zitadel_database.tolerations | list | `[]` |  |
+| telemetry.tempo_service_name | string | `"tempo.monitoring"` |  |
+| telemetry.exporter_otlp_endpoint | string | `"http://opentelemetry-collector-mzinga.monitoring:4318"` |  |
+| rolloutOnEveryUpgrade | bool | `false` | Recreate every pod on every upgrade, even when nothing changed (the chart's former behaviour). Otherwise pods restart only when their spec or their ConfigMaps change. |
+| exposure | object | `{"gateway":{"annotations":{},"labels":{},"parentRefs":[]},"publicMetrics":false,"type":"ingress"}` | How api, backoffice, ws, sampleFrontend and sync are exposed outside the cluster. |
+| exposure.type | string | `"ingress"` | `ingress` (networking.k8s.io/v1 Ingress), `gateway` (Gateway API HTTPRoute) or `none`. |
+| exposure.publicMetrics | bool | `false` | Route `/metrics` (port 8888) through the Ingress or HTTPRoute. By default metrics are reachable only inside the cluster. |
+| exposure.gateway.parentRefs | list | `[]` | Gateways the HTTPRoutes attach to, required when `type` is `gateway`. TLS is terminated on the Gateway listener, e.g. `[{name: example-gateway, namespace: gateway-system, sectionName: https}]`. |
+| exposure.gateway.labels | object | `{}` | Labels for every HTTPRoute. |
+| exposure.gateway.annotations | object | `{}` | Annotations for every HTTPRoute. |
+| autoscaling | object | `{"behavior":{},"targetCPUUtilizationPercentage":50,"targetMemoryUtilizationPercentage":null}` | Defaults for the HorizontalPodAutoscalers of api, backoffice and ws. |
+| autoscaling.targetCPUUtilizationPercentage | int | `50` | Target average CPU utilization, in percent of the CPU request. |
+| autoscaling.targetMemoryUtilizationPercentage | int | `nil` | Target average memory utilization, in percent of the memory request. Empty: not used. |
+| autoscaling.behavior | object | `{}` | HPA `behavior` (scale up and down policies). |
+| podDisruptionBudget.enabled | bool | `true` | Create a PodDisruptionBudget for each workload that runs at least 2 replicas. |
+| podDisruptionBudget.maxUnavailable | int | `1` | Pods of a workload that may be unavailable during voluntary disruptions such as node drains. |
+| podDisruptionBudget.unhealthyPodEvictionPolicy | string | `"AlwaysAllow"` | Allows evicting pods that aren't ready, so they don't block node drains (Kubernetes 1.27+). |
+| topologySpread.enabled | bool | `true` | Spread the pods of each workload across nodes and zones. |
+| topologySpread.topologyKeys | list | `["kubernetes.io/hostname","topology.kubernetes.io/zone"]` | Topology domains to spread across. Zones only apply to clusters with zone labels. |
+| topologySpread.maxSkew | int | `1` |  |
+| topologySpread.whenUnsatisfiable | string | `"ScheduleAnyway"` | `ScheduleAnyway` is a preference: pods still start on single-node or single-zone clusters. |
+| tolerations | list | `[]` |  |
+| storageClasses | object | `{"aws":{},"azure":{},"google":{}}` | Storage classes to be created for MZinga deployment. |
+| storageClasses.azure | object | `{}` | Storage classes to use Azure file shares. Refer to this documentation: https://learn.microsoft.com/en-us/azure/aks/azure-csi-files-storage-provision |
+| storageClasses.aws | object | `{}` | Storage classes to use AWS Elastic File system. refer to this documentation: https://aws.amazon.com/blogs/containers/introducing-efs-csi-dynamic-provisioning/ |
+| storageClasses.google | object | `{}` | Storage classes to use Google Filestore. refer to this documentation: https://cloud.google.com/filestore/docs/csi-driver#storage-class |
+| persistence | object | `{"manageVolumes":true,"volumes":{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}}` | Persistence section describe which volumes and claims will be created |
+| persistence.manageVolumes | bool | `true` | Create the tenant volumes: the `<tenant>-pvc-<name>` claims in `volumes`, the storage classes in `storageClasses` and, with no cloud storage class, the `local` StorageClass and a hostPath PersistentVolume. `false`: the chart creates none of them and the workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`, created outside the chart (for example by Terraform). `pvc_sync_hook` then needs the `basic`, `pro` and `ultra` claims. |
+| persistence.volumes | object | `{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}` | Volumes specification |

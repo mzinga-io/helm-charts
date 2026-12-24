@@ -10,7 +10,7 @@ name: mzinga
 sources:
   - https://github.com/mzinga-io/helm-charts
   - https://github.com/mzinga-io/mzinga-apps
-version: "2.3.3"
+version: "2.4.0"
 # renovate: image=ghcr.io/mzinga-io/mzinga-api
 appVersion: "2.3.0"
 kubeVersion: ">=1.25.0-0"

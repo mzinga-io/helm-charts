@@ -245,7 +245,7 @@ Backups are up to you. Choose before the first pipeline: the chart doesn't move 
 
 Pipelines send requests to addresses that users enter. Two things keep them away from the services inside your cluster:
 
-- **Refused addresses:** Kestra refuses HTTP requests to private, loopback and link-local addresses, also when a name resolves to one (`kestra.http.deniedAddresses`). It covers HTTP requests only, not Kafka or RabbitMQ connections. There is no list of exceptions. To allow an internal address, replace the range it belongs to with narrower ones.
+- **Refused addresses:** Kestra refuses HTTP requests to private, loopback and link-local addresses, also when a name resolves to one (`kestra.http.deniedAddresses`). It covers HTTP requests only, not Kafka or RabbitMQ connections, and not the AI steps: there only an `admin` can enter a server's address. With network policies on, an AI server inside the network also needs `kestra.networkPolicy.extraEgress`. There is no list of exceptions. To allow an internal address, replace the range it belongs to with narrower ones.
 - **Network policies:** only Mzinga reaches Kestra, and only Kestra and its backup reach the bundled PostgreSQL. Kestra reaches Mzinga, its database, DNS, the RabbitMQ installed by this chart and addresses outside the cluster. Open the rest with `kestra.networkPolicy.rabbitmq` and `kestra.networkPolicy.extraEgress`.
 
 **We recommend a cluster whose network plugin enforces [NetworkPolicies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)** (for example Cilium or Calico). They are not required: without that support, Kubernetes accepts them, they have no effect, and everything else works the same.

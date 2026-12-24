@@ -72,6 +72,12 @@ tests:
       - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_URL, value: "http://kestra:8080"}}
       - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENABLED, value: "true"}}
       - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_API_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: mzinga-api-key}}}}
+  - it: passes the connection to a dedicated relay and scheduler
+    templates: [relay/deployment.yaml, scheduler/deployment.yaml]
+    set: {kestra.enabled: true, relay.mode: dedicated, scheduler.mode: dedicated}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_URL, value: "http://kestra:8080"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_API_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: mzinga-api-key}}}}
   - it: gives Mzinga no Kestra settings by default
     template: backoffice.yaml
     documentSelector: {path: kind, value: Deployment}

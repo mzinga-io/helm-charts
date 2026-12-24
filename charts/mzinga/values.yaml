@@ -193,7 +193,7 @@ kestra:
     registry: ghcr.io
     # -- Kestra 2.0 (long-term support) with the plugins Mzinga uses.
     repository: mzinga-io/mzinga-kestra
-    tag: 0.3.0
+    tag: 0.4.0
   imagePullSecrets: []
   # -- User name of Kestra's basic authentication (an email address). The password is generated.
   username: mzinga@example.com

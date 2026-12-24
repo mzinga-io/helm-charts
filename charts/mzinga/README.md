@@ -202,7 +202,7 @@ It replaces every collection in the dump. Collections created after it stay.
 
 > **Preview, off by default.** It needs mzinga-apps 2.3.0 or later.
 
-[Kestra](https://kestra.io) runs the pipelines that you create in Mzinga. Users work in Mzinga; nobody needs access to Kestra itself, and the chart doesn't publish it outside the cluster.
+[Kestra](https://kestra.io) runs the pipelines that you create in Mzinga. Users work in Mzinga. Kestra has no hostname of its own: the backoffice shows its pages under `/kestra`, to look at a pipeline's runs and to start one by hand.
 
 ```yaml
 kestra:
@@ -216,6 +216,7 @@ An administrator activates a pipeline in Mzinga; Mzinga then creates its flow in
 - **Storage:** Kestra's files and the PostgreSQL backups go on the tenant volume (claim `<tenant>-pvc-<tenant.tier>`), in `kestra/`. The volume must be `ReadWriteMany`, like for Mzinga itself. PostgreSQL has a volume of its own.
 - **Backup:** a daily `pg_dump`, the last 7 are kept (`kestra.postgresql.backup`). It is in the same cluster: copy the dumps elsewhere if they must survive it.
 - **Rights:** Mzinga can restart Kestra and change the Secret with the pipeline credentials (`kestra-credentials`), nothing else of Kestra. This needs `restart.enabled` or `storage.serviceAccount`. Kestra has no access to the Kubernetes API.
+- **Kestra's pages:** Mzinga passes them on only to logged-in users with the role `admin` or `pipelines-admin`, and refuses changes to flows. If you route single paths to the backoffice, add `/kestra`.
 - **Queues and topics:** each active pipeline that listens to a RabbitMQ queue or a Kafka topic keeps a Kestra thread busy. Mzinga accepts 12 of them with the default `kestra.workerThreads`; raise it for more. Pipelines started by events, schedules or by hand don't count.
 - **Size:** an event can be up to 10 MB.
 - **Generated passwords:** the hook Job creates the `kestra-internal` Secret when it is missing and never changes it. Helm doesn't own it: `helm uninstall` leaves it and the PostgreSQL volume. Keep them together.

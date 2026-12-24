@@ -37,11 +37,11 @@ tests:
     documentSelector: {path: kind, value: Deployment}
     asserts:
       - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENCRYPTION_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: encryption-key}}}}
-  - it: serves no web pages of Kestra
+  - it: serves the web pages that the backoffice passes on
     template: kestra/configMap.yaml
     set: {kestra.enabled: true}
     asserts:
-      - matchRegex: {path: 'data["application.yaml"]', pattern: 'webserver: \{ui: \{enabled: false\}\}'}
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'webserver: \{ui: \{enabled: true\}\}'}
   - it: keeps pipeline requests away from internal addresses
     template: kestra/configMap.yaml
     set: {kestra.enabled: true}

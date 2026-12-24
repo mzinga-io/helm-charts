@@ -48,7 +48,7 @@ jdbc:postgresql://{{ $db.host }}:{{ $db.port }}/{{ $db.database }}?sslmode={{ $d
 {{- end -}}
 {{- end }}
 
-{{/* Settings for api and backoffice; nothing when Kestra is off. */}}
+{{/* Settings for api, backoffice, relay (starts the pipelines) and scheduler; nothing when Kestra is off. */}}
 {{- define "mzinga.kestra.env" -}}
 {{- if .Values.kestra.enabled }}
 - name: KESTRA_ENABLED

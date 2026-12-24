@@ -3,7 +3,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/license/mit)
 
-Helm charts for [Mzinga](https://github.com/mzinga-io), the open source Data API platform. The `mzinga` chart deploys a Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)) on Kubernetes.
+Helm charts for [Mzinga](https://github.com/mzinga-io), the open source Data API platform. The `mzinga` chart deploys a Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)) on Kubernetes. It can also install [Kestra](https://kestra.io) for Mzinga's pipelines (preview, from chart 2.4) and, for minimal setups and tests, MongoDB and RabbitMQ. All three are off by default.
 
 📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io) ([Helm chart](https://docs.mzinga.io/run/helm-chart)).
 

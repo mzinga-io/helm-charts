@@ -1,0 +1,43 @@
+{{- if .Values.kestra.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.kestra.name }}
+  labels:
+    helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+data:
+  # ${...} are read from the environment by Kestra: no secret in this file.
+  application.yaml: |
+    datasources:
+      postgres:
+        url: {{ include "mzinga.kestra.jdbcUrl" . }}
+        driverClassName: org.postgresql.Driver
+        username: {{ ternary "kestra" .Values.kestra.externalDatabase.username .Values.kestra.postgresql.enabled }}
+        password: ${KESTRA_DB_PASSWORD}
+    kestra:
+      url: http://{{ .Values.kestra.name }}:8080/
+      server:
+        termination-grace-period: {{ .Values.kestra.drainSeconds }}s
+        basic-auth:
+          username: ${KESTRA_API_USERNAME}
+          password: ${KESTRA_API_PASSWORD}
+      encryption:
+        secret-key: ${KESTRA_ENCRYPTION_KEY}
+      repository: {type: postgres}
+      queue:
+        type: postgres
+        # The default, 1 MB, is less than an event with a large document.
+        message-protection: {limit: 10485760}
+      storage:
+        type: local
+        local: {base-path: /storage}
+      tasks:
+        http:
+          denied-list: {{- toYaml .Values.kestra.http.deniedAddresses | nindent 12 }}
+      # The backoffice passes these pages on, under /kestra. Kestra has no address outside the cluster.
+      webserver: {ui: {enabled: true}}
+      tutorial-flows: {enabled: false}
+      ai: {enabled: false}
+      anonymous-usage-report: {enabled: false}
+      ui-anonymous-usage-report: {enabled: false}
+{{- end }}

@@ -71,6 +71,7 @@ spec:
               value: {{ $values.name }}
             {{- include "mzinga.storage.env" $ctx | nindent 12 }}
             {{- with (include "mzinga.events.env" $ctx) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.kestra.env" $ctx) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.relay.env" (dict "workload" .role "context" $ctx)) }}{{ . | nindent 12 }}{{- end }}
             {{- include "mzinga.metrics.env" $ctx | nindent 12 }}
             {{- include "mzinga.scheduler.env" (dict "workload" .role "context" $ctx) | nindent 12 }}

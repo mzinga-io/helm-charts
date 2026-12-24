@@ -69,6 +69,7 @@ spec:
             {{- include "mzinga.storage.env" . | nindent 12 }}
             {{- with (include "mzinga.events.env" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.restart.env" .) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "mzinga.kestra.env" .) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "mzinga.relay.env" (dict "workload" "app" "context" $)) }}{{ . | nindent 12 }}{{- end }}
             {{- include "mzinga.metrics.env" . | nindent 12 }}
             {{- include "mzinga.scheduler.env" (dict "workload" "app" "context" $) | nindent 12 }}

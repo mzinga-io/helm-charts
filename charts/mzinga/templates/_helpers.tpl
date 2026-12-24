@@ -767,6 +767,12 @@ Bundled MongoDB and RabbitMQ (subcharts in charts/). The names match the subchar
 {{- if and .Values.rabbitmq.enabled (not .Values.rabbitmq.existingSecret) -}}
 {{- $list = append $list (dict "name" (include "mzinga.rabbitmq.secret" .) "kind" "rabbitmq" "host" .Values.rabbitmq.name) -}}
 {{- end -}}
+{{- if .Values.kestra.enabled -}}
+{{- if not .Values.kestra.existingSecret -}}
+{{- $list = append $list (dict "name" (include "mzinga.kestra.internalSecret" .) "kind" "kestra" "username" .Values.kestra.username) -}}
+{{- end -}}
+{{- $list = append $list (dict "name" (include "mzinga.kestra.credentialsSecret" .) "kind" "empty") -}}
+{{- end -}}
 {{- toYaml $list -}}
 {{- end }}
 

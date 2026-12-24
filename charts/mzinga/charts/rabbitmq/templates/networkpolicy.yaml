@@ -12,6 +12,7 @@ spec:
     - from:
         - podSelector: {matchLabels: {app: mzinga}}
         - podSelector: {matchLabels: {app: mzinga-frontend, role: ws}}
+        - podSelector: {matchLabels: {app: mzinga-kestra, role: kestra}}
       ports:
         - {port: 5672, protocol: TCP}
     {{- with .Values.networkPolicy.extraFrom }}

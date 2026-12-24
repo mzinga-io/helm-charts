@@ -186,6 +186,70 @@ kubectl -n [NAMESPACE] create job mongodb-restore --from=cronjob/mongodb-backup 
 
 It replaces every collection in the dump. Collections created after it stay.
 
+## Kestra
+
+> **Preview, off by default.** It needs mzinga-apps 2.3.0 or later.
+
+[Kestra](https://kestra.io) runs the pipelines that you create in Mzinga. Users work in Mzinga. Kestra has no hostname of its own: the backoffice shows its pages under `/kestra`, to look at a pipeline's runs and to start one by hand.
+
+```yaml
+kestra:
+  enabled: true
+```
+
+This installs Kestra ([mzinga-kestra](https://github.com/mzinga-io/mzinga-kestra-plugin): Kestra 2.0 with the plugins Mzinga uses) and a PostgreSQL for its data. Plan for about 1.2 GB more memory.
+
+An administrator activates a pipeline in Mzinga; Mzinga then creates its flow in Kestra and keeps it up to date, also after Kestra has lost its data. Events reach Kestra through Mzinga's [outbox relay](#outbox-relay), so they wait while Kestra is down.
+
+- **Storage:** Kestra's files and the PostgreSQL backups go on the tenant volume (claim `<tenant>-pvc-<tenant.tier>`), in `kestra/`. The volume must be `ReadWriteMany`, like for Mzinga itself. PostgreSQL has a volume of its own.
+- **Backup:** a daily `pg_dump`, the last 7 are kept (`kestra.postgresql.backup`). It is in the same cluster: copy the dumps elsewhere if they must survive it.
+- **Rights:** Mzinga can restart Kestra and change the Secret with the pipeline credentials (`kestra-credentials`), nothing else of Kestra. This needs `restart.enabled` or `storage.serviceAccount`. Kestra has no access to the Kubernetes API.
+- **Kestra's pages:** Mzinga passes them on only to logged-in users with the role `admin` or `pipelines-admin`, and refuses changes to flows. If you route single paths to the backoffice, add `/kestra`.
+- **Queues and topics:** each active pipeline that listens to a RabbitMQ queue or a Kafka topic keeps a Kestra thread busy. Mzinga accepts 12 of them with the default `kestra.workerThreads`; raise it for more. Pipelines started by events, schedules or by hand don't count.
+- **Size:** an event can be up to 10 MB.
+- **Generated passwords:** the hook Job creates the `kestra-internal` Secret when it is missing and never changes it. Helm doesn't own it: `helm uninstall` leaves it and the PostgreSQL volume. Keep them together.
+
+To use a Secret of your own, set `kestra.existingSecret`. Its keys:
+
+| Key | Value |
+|---|---|
+| `username` | An email address |
+| `password` | At least 8 characters, with a capital letter and a digit |
+| `mzinga-api-key` | At least 16 characters; Kestra's calls to Mzinga use it |
+| `encryption-key` | 32 random bytes in base64 (`openssl rand -base64 32`). Tokens that a run receives are stored encrypted with it: keep it, or older runs can't be read |
+| `postgres-password` | Only for the PostgreSQL installed by the chart |
+
+### An existing PostgreSQL
+
+For example Amazon Aurora or Google Cloud SQL, PostgreSQL 14 or later. The database must exist and belong to the user; superuser rights are not needed.
+
+```yaml
+kestra:
+  enabled: true
+  postgresql:
+    enabled: false
+  externalDatabase:
+    host: db.example.com
+    database: kestra
+    username: kestra
+    existingSecret: example-kestra-db # key `password`
+    sslMode: verify-full
+    caSecret:
+      name: example-db-ca # key `ca.crt`
+    cidrs: [10.20.0.0/16] # where the database is
+```
+
+Backups are up to you. Choose before the first pipeline: the chart doesn't move data from one PostgreSQL to the other.
+
+### What pipelines can reach
+
+Pipelines send requests to addresses that users enter. Two things keep them away from the services inside your cluster:
+
+- **Refused addresses:** Kestra refuses HTTP requests to private, loopback and link-local addresses, also when a name resolves to one (`kestra.http.deniedAddresses`). It covers HTTP requests only, not Kafka or RabbitMQ connections. There is no list of exceptions. To allow an internal address, replace the range it belongs to with narrower ones.
+- **Network policies:** only Mzinga reaches Kestra, and only Kestra and its backup reach the bundled PostgreSQL. Kestra reaches Mzinga, its database, DNS, the RabbitMQ installed by this chart and addresses outside the cluster. Open the rest with `kestra.networkPolicy.rabbitmq` and `kestra.networkPolicy.extraEgress`.
+
+**We recommend a cluster whose network plugin enforces [NetworkPolicies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)** (for example Cilium or Calico). They are not required: without that support, Kubernetes accepts them, they have no effect, and everything else works the same.
+
 ## Rolling restart
 
 With `restart.enabled` (default), the chart gives api and backoffice a ServiceAccount (`<release>-mzinga`) bound to a Role that can only `get` and `patch` the Mzinga Deployments (api, backoffice, and ws, the dedicated scheduler and the dedicated relay when they are deployed), and passes their names in `MZINGA_RESTART_DEPLOYMENTS`. Mzinga uses it for the dashboard "Restart instance" button and `POST /api/management/v1/instances/restart`: a rolling restart, like `kubectl rollout restart`. When `storage.serviceAccount` is set, that ServiceAccount gets the Role instead and no new one is created.

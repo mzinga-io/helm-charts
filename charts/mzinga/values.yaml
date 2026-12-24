@@ -184,6 +184,96 @@ rabbitmq:
     # -- Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g.
     # `[{podSelector: {matchLabels: {app: my-app}}}]`.
     extraFrom: []
+# -- [Kestra](https://kestra.io), the engine for Mzinga pipelines. In preview, off by default. See [Kestra](#kestra).
+kestra:
+  # -- Install Kestra, and its PostgreSQL unless `kestra.postgresql.enabled` is false.
+  enabled: false
+  name: kestra
+  image:
+    registry: ghcr.io
+    # -- Kestra 2.0 (long-term support) with the plugins Mzinga uses.
+    repository: mzinga-io/mzinga-kestra
+    tag: 0.2.0
+  imagePullSecrets: []
+  # -- User name of Kestra's basic authentication (an email address). The password is generated.
+  username: mzinga@example.com
+  # -- Secret with `username` (an email address), `password` (at least one capital letter and one digit),
+  # `mzinga-api-key` (16 characters or more), `encryption-key` (32 bytes in base64) and, for the PostgreSQL installed here, `postgres-password`.
+  # Empty: `<name>-internal`, created when missing.
+  existingSecret: ""
+  # -- Tasks that Kestra works on at the same time. Each active pipeline that listens to a RabbitMQ queue or a Kafka topic
+  # keeps one thread busy (two for a moment when it changes), so Mzinga accepts (`workerThreads` - 8) / 2 of them: 12 by default.
+  workerThreads: 32
+  # -- Days that finished runs are kept.
+  retentionDays: 30
+  javaOpts: -Xmx768m
+  # -- Seconds Kestra waits for running tasks when it stops.
+  drainSeconds: 60
+  # -- Must be greater than `drainSeconds`.
+  terminationGracePeriodSeconds: 90
+  resources:
+    requests: {cpu: 100m, memory: 900Mi}
+    limits: {memory: 1536Mi}
+  affinity: {}
+  tolerations: []
+  http:
+    # -- Addresses that the HTTP requests of pipelines can't reach, so that pipeline authors can't use Kestra to call
+    # services inside the cluster. Names that resolve to them are refused too. There is no list of exceptions: to allow
+    # an internal address, replace its range with narrower ones.
+    deniedAddresses: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, "::1/128", "fc00::/7", "fe80::/10"]
+  postgresql:
+    # -- PostgreSQL for Kestra, installed only when `kestra.enabled` is true. Set to false to use your own: see
+    # `kestra.externalDatabase`.
+    enabled: true
+    name: kestra-postgresql
+    image:
+      registry: docker.io
+      repository: postgres
+      tag: 17-alpine
+    resources:
+      requests: {cpu: 50m, memory: 256Mi}
+      limits: {memory: 512Mi}
+    persistence:
+      size: 8Gi
+      # -- Empty: the cluster's default StorageClass.
+      storageClassName: ""
+    backup:
+      enabled: true
+      schedule: "30 3 * * *"
+      # -- Dumps kept on the tenant volume, in `kestra/backups`.
+      keep: 7
+    affinity: {}
+    tolerations: []
+  # -- An existing PostgreSQL 14 or later, e.g. Amazon Aurora or Google Cloud SQL; used when `postgresql.enabled` is
+  # false. The database must exist and the user must own it; no superuser rights needed. Backups are yours.
+  externalDatabase:
+    host: ""
+    port: 5432
+    database: kestra
+    username: kestra
+    # -- Secret with the user's password. Required.
+    existingSecret: ""
+    passwordKey: password
+    # -- disable, require, verify-ca or verify-full. The verify modes need `caSecret`.
+    sslMode: require
+    caSecret:
+      # -- Secret with the CA certificate (PEM), e.g. the Amazon RDS bundle or the Cloud SQL server CA.
+      name: ""
+      key: ca.crt
+    # -- Address ranges the NetworkPolicy opens on `port`. Narrow it to the database's subnets.
+    cidrs: [0.0.0.0/0]
+  networkPolicy:
+    # -- Limit what Kestra and its PostgreSQL can reach and who reaches them. Recommended, not required: it has an effect
+    # when the cluster enforces NetworkPolicies, and none otherwise.
+    enabled: true
+    # -- Where your RabbitMQ runs, as NetworkPolicy peers. Not needed for the RabbitMQ installed by this chart.
+    rabbitmq: []
+    internet:
+      # -- Let pipelines reach addresses outside the cluster.
+      enabled: true
+      except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+    # -- More rules for Kestra's outgoing connections, for example to Kafka or an internal service.
+    extraEgress: []
 first_user_hook:
   name: mzinga-first-user
   debug: false

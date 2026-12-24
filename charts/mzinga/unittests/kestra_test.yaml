@@ -1,0 +1,153 @@
+suite: test Kestra for pipelines
+values:
+  - ../ci/default-values.yaml
+tests:
+  - it: renders nothing by default
+    templates: [kestra/configMap.yaml, kestra/deployment.yaml, kestra/networkpolicy.yaml, kestra/postgresql.yaml, kestra/rbac.yaml, secrets-job.yaml]
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: gives Kestra no Kubernetes token
+    template: kestra/deployment.yaml
+    set: {kestra.enabled: true}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - equal: {path: spec.template.spec.automountServiceAccountToken, value: false}
+      - equal: {path: spec.template.spec.serviceAccountName, value: kestra}
+      - equal: {path: "spec.template.spec.initContainers[0].args", value: [kestra-postgresql, "5432"]}
+  - it: lets Mzinga touch only the Kestra Deployment and the credentials Secret
+    template: kestra/rbac.yaml
+    set: {kestra.enabled: true}
+    documentSelector: {path: kind, value: Role}
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [apps], resources: [deployments], resourceNames: [kestra], verbs: [get, patch]}
+            - {apiGroups: [""], resources: [secrets], resourceNames: [kestra-credentials], verbs: [get, update, patch]}
+  - it: keeps passwords out of the ConfigMap
+    template: kestra/configMap.yaml
+    set: {kestra.enabled: true}
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'password: \$\{KESTRA_DB_PASSWORD\}'}
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'password: \$\{KESTRA_API_PASSWORD\}'}
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'secret-key: \$\{KESTRA_ENCRYPTION_KEY\}'}
+  - it: reads the encryption key from the Secret
+    template: kestra/deployment.yaml
+    set: {kestra.enabled: true}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENCRYPTION_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: encryption-key}}}}
+  - it: serves the web pages that the backoffice passes on
+    template: kestra/configMap.yaml
+    set: {kestra.enabled: true}
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'webserver: \{ui: \{enabled: true\}\}'}
+  - it: keeps pipeline requests away from internal addresses
+    template: kestra/configMap.yaml
+    set: {kestra.enabled: true}
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'denied-list:\n(\s+- \S+\n)*\s+- 10\.0\.0\.0/8\n'}
+      - matchRegex: {path: 'data["application.yaml"]', pattern: '- ::1/128\n'}
+  - it: generates the Secret for Kestra and creates the one for pipeline credentials
+    template: secrets-job.yaml
+    set: {kestra.enabled: true}
+    documentSelector: {path: kind, value: Job}
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].env[0].value"
+          value: '[{"kind":"kestra","name":"kestra-internal","username":"mzinga@example.com"},{"kind":"empty","name":"kestra-credentials"}]'
+  - it: doesn't generate the Secret for Kestra when one is given
+    template: secrets-job.yaml
+    set: {kestra.enabled: true, kestra.existingSecret: mine}
+    documentSelector: {path: kind, value: Job}
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].env[0].value"
+          value: '[{"kind":"empty","name":"kestra-credentials"}]'
+  - it: passes the connection to the backoffice
+    template: backoffice.yaml
+    set: {kestra.enabled: true}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_URL, value: "http://kestra:8080"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENABLED, value: "true"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_API_KEY, valueFrom: {secretKeyRef: {name: kestra-internal, key: mzinga-api-key}}}}
+  - it: gives Mzinga no Kestra settings by default
+    template: backoffice.yaml
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_URL}, any: true}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_ENABLED}, any: true}
+  - it: reaches the RabbitMQ of this chart
+    template: kestra/networkpolicy.yaml
+    set: {kestra.enabled: true, rabbitmq.enabled: true}
+    documentSelector: {path: metadata.name, value: kestra}
+    asserts:
+      - contains: {path: spec.egress, content: {to: [{podSelector: {matchLabels: {app: mzinga-rabbitmq}}}], ports: [{port: 5672, protocol: TCP}]}}
+  - it: fails when the pod is stopped before Kestra has drained
+    template: validate.yaml
+    set: {kestra.enabled: true, kestra.drainSeconds: 90}
+    asserts:
+      - failedTemplate: {errorMessage: kestra.terminationGracePeriodSeconds must be greater than kestra.drainSeconds}
+  - it: fails without a ServiceAccount for Mzinga
+    template: validate.yaml
+    set: {kestra.enabled: true, restart.enabled: false}
+    asserts:
+      - failedTemplate: {}
+  - it: installs no PostgreSQL and generates no password for it with an external database
+    set: &ext
+      kestra.enabled: true
+      kestra.postgresql.enabled: false
+      kestra.externalDatabase: {host: db.example.com, existingSecret: db-creds, sslMode: verify-full, caSecret: {name: db-ca}}
+    templates: [kestra/postgresql.yaml]
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: connects to the external database over TLS
+    set: *ext
+    template: kestra/configMap.yaml
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'jdbc:postgresql://db\.example\.com:5432/kestra\?sslmode=verify-full&sslrootcert=/etc/database-ca/ca\.crt'}
+  - it: reads the external password from its Secret
+    set: *ext
+    template: kestra/deployment.yaml
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - equal: {path: "spec.template.spec.initContainers[0].args", value: [db.example.com, "5432"]}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: KESTRA_DB_PASSWORD, valueFrom: {secretKeyRef: {name: db-creds, key: password}}}}
+      - contains: {path: spec.template.spec.volumes, content: {name: database-ca, secret: {secretName: db-ca, items: [{key: ca.crt, path: ca.crt}]}}}
+  - it: opens only the external database port, and no policy for a bundled one
+    set: *ext
+    template: kestra/networkpolicy.yaml
+    asserts:
+      - hasDocuments: {count: 1}
+      - contains: {path: spec.egress, content: {to: [{ipBlock: {cidr: 0.0.0.0/0}}], ports: [{port: 5432, protocol: TCP}]}}
+  - it: fails without the external connection
+    template: validate.yaml
+    set: {kestra.enabled: true, kestra.postgresql.enabled: false}
+    asserts:
+      - failedTemplate: {errorMessage: "kestra.postgresql.enabled is false: kestra.externalDatabase.host and kestra.externalDatabase.existingSecret are required"}
+  - it: fails when the certificate can't be verified
+    template: validate.yaml
+    set: {kestra.enabled: true, kestra.postgresql.enabled: false, kestra.externalDatabase: {host: h, existingSecret: s, sslMode: verify-full}}
+    asserts:
+      - failedTemplate: {}
+  - it: tells Mzinga where Kestra calls it, and Kestra's limits
+    template: api.yaml
+    set: {kestra.enabled: true, api.name: my-api, containerPort: 3001, kestra.workerThreads: 20}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_CALLBACK_URL, value: "http://my-api-svc:3001"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_WORKER_THREADS, value: "20"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_KESTRA_RETENTION_DAYS, value: "30"}}
+  - it: gives Kestra the key for Mzinga, from the given Secret
+    template: kestra/deployment.yaml
+    set: {kestra.enabled: true, kestra.existingSecret: mine}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: MZINGA_API_KEY, valueFrom: {secretKeyRef: {name: mine, key: mzinga-api-key}}}}
+      - matchRegex: {path: "spec.template.spec.containers[0].command[2]", pattern: 'SECRET_MZINGA_API_KEY=.*base64 -w 0'}
+  - it: accepts events of up to 10 MB
+    template: kestra/configMap.yaml
+    set: {kestra.enabled: true}
+    asserts:
+      - matchRegex: {path: 'data["application.yaml"]', pattern: 'message-protection: \{limit: 10485760\}'}

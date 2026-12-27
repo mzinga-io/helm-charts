@@ -3,6 +3,38 @@ entries:
   mzinga:
   - apiVersion: v2
     appVersion: 2.3.2
+    created: "2026-12-27T14:39:28.970952323Z"
+    dependencies:
+    - condition: mongodb.enabled
+      name: mongodb
+      repository: ""
+      version: 1.0.0
+    - condition: rabbitmq.enabled
+      name: rabbitmq
+      repository: ""
+      version: 1.0.0
+    description: A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
+    digest: 49fbf8b8e269eb1947237798d2bf1b5feb10b69fc18d1e27e134a929eebd0c67
+    home: https://github.com/mzinga-io/mzinga-apps
+    icon: https://www.newesis.com/wp-content/uploads/2019/05/cropped-newesis.png
+    keywords:
+    - mzinga
+    - newesis
+    kubeVersion: '>=1.25.0-0'
+    maintainers:
+    - email: contact@newesis.com
+      name: Newesis Team
+      url: https://www.newesis.com/#:~:text=as%2Da%2Dservice-,Our%20People
+    name: mzinga
+    sources:
+    - https://github.com/mzinga-io/helm-charts
+    - https://github.com/mzinga-io/mzinga-apps
+    type: application
+    urls:
+    - https://github.com/mzinga-io/helm-charts/releases/download/mzinga-2.4.12/mzinga-2.4.12.tgz
+    version: 2.4.12
+  - apiVersion: v2
+    appVersion: 2.3.2
     created: "2026-12-27T13:23:30.024246124Z"
     dependencies:
     - condition: mongodb.enabled
@@ -2063,4 +2095,4 @@ entries:
     urls:
     - https://github.com/mzinga-io/helm-charts/releases/download/mzinga-0.5.18/mzinga-0.5.18.tgz
     version: 0.5.18
-generated: "2026-12-27T13:23:30.024523623Z"
+generated: "2026-12-27T14:39:28.971281921Z"

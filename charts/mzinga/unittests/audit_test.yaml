@@ -1,0 +1,26 @@
+suite: audit log on standard output
+templates:
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: is off by default, and changes nothing
+    asserts:
+      - notExists:
+          path: data.AUDIT_LOG_STDOUT
+  - it: is passed to every Mzinga pod when on
+    set:
+      auditLog.stdout: true
+    asserts:
+      - equal:
+          path: data.AUDIT_LOG_STDOUT
+          value: "true"
+  - it: accepts only true or false
+    set:
+      auditLog.stdout: "sometimes"
+    asserts:
+      - failedTemplate:
+          errorPattern: stdout

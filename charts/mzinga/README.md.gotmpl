@@ -371,6 +371,22 @@ With `migrations.job.enabled` (the default), a pre-upgrade hook Job runs the mig
 - It runs with the namespace's `default` ServiceAccount unless `migrations.job.serviceAccountName` is set; add `migrations.job.imagePullSecrets` when that ServiceAccount can't pull the api image.
 - An api image without the migration script (2.0.0 prereleases before it) skips the Job.
 
+## Audit log to a SIEM
+
+Mzinga keeps its audit log in the database: changes to every collection, logins and administrative operations. With `auditLog.stdout: true` it also writes each entry to standard output, off by default:
+
+```yaml
+auditLog:
+  stdout: true
+```
+
+- **One JSON object per line,** next to the other logs of the api, backoffice, scheduler, relay and real-time pods. Route the lines with `"type": "mzinga.audit"` in your log aggregator to the SIEM.
+- **Turning it on or off restarts these pods.**
+- **The database stays the complete record.** Lines are written after a change is saved; one can be missing if a pod is killed at that moment.
+- **Lines hold names or email addresses of users.** Consider it for access to the aggregator and its retention.
+
+The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
+
 ## Scheduled tasks
 
 Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron schedule, from a loop inside the server; see "Scheduled tasks" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#scheduled-tasks). `scheduler.mode` selects where the loop runs:

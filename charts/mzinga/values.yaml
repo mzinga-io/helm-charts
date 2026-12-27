@@ -295,6 +295,12 @@ pvc_sync_hook:
   ##
   tolerations: []
 
+# -- Audit log. See [Audit log to a SIEM](#audit-log-to-a-siem).
+auditLog:
+  # -- Also write each audit entry to standard output, as one line of JSON, so that a log aggregator can send it to a SIEM (`AUDIT_LOG_STDOUT`).
+  # Off by default. Needs Mzinga apps 2.4 or later.
+  stdout: false
+
 # -- Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule.
 scheduler:
   # -- Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once).

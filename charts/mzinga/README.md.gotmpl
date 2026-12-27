@@ -385,6 +385,10 @@ auditLog:
 - **The database stays the complete record.** Lines are written after a change is saved; one can be missing if a pod is killed at that moment.
 - **Lines hold names or email addresses of users.** Consider it for access to the aggregator and its retention.
 
+### Reads
+
+`auditLog.reads: true` also records which records logged-in users and API clients read, in the database and, with `stdout`, on standard output. It is off by default, because one page of the backoffice reads several collections: expect many more entries, and plan database and aggregator space for them. Anonymous visitors of a website aren't recorded.
+
 The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
 
 ## Scheduled tasks

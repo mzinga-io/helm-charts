@@ -1,4 +1,4 @@
-suite: audit log on standard output
+suite: audit log settings
 templates:
   - templates/common-configMap.yaml
 release:
@@ -11,6 +11,8 @@ tests:
     asserts:
       - notExists:
           path: data.AUDIT_LOG_STDOUT
+      - notExists:
+          path: data.AUDIT_LOG_READS
   - it: is passed to every Mzinga pod when on
     set:
       auditLog.stdout: true
@@ -18,6 +20,17 @@ tests:
       - equal:
           path: data.AUDIT_LOG_STDOUT
           value: "true"
+      - notExists:
+          path: data.AUDIT_LOG_READS
+  - it: records reads only when asked for
+    set:
+      auditLog.reads: true
+    asserts:
+      - equal:
+          path: data.AUDIT_LOG_READS
+          value: "true"
+      - notExists:
+          path: data.AUDIT_LOG_STDOUT
   - it: accepts only true or false
     set:
       auditLog.stdout: "sometimes"

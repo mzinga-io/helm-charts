@@ -193,7 +193,7 @@ kestra:
     registry: ghcr.io
     # -- Kestra 2.0 (long-term support) with the plugins Mzinga uses.
     repository: mzinga-io/mzinga-kestra
-    tag: 0.6.0
+    tag: 0.7.0
   imagePullSecrets: []
   # -- User name of Kestra's basic authentication (an email address). The password is generated.
   username: mzinga@example.com
@@ -214,6 +214,9 @@ kestra:
   resources:
     requests: {cpu: 100m, memory: 900Mi}
     limits: {memory: 1536Mi}
+  # -- Largest size of Kestra's temporary files, for example the files that pipelines work with. Above it, Kubernetes restarts Kestra
+  # instead of letting it fill the disk of the node.
+  temporaryStorage: 10Gi
   affinity: {}
   tolerations: []
   http:

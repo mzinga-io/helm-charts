@@ -9,6 +9,7 @@ on:
       - release/2.0
       - release/2.1
       - release/2.3
+      - release/2.4
   push:
     branches:
       - main

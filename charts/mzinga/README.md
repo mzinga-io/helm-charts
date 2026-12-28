@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.4.6](https://img.shields.io/badge/Version-2.4.6-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.3.2](https://img.shields.io/badge/AppVersion-2.3.2-informational?style=flat-square)
+![Version: 2.4.12](https://img.shields.io/badge/Version-2.4.12-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.4.0](https://img.shields.io/badge/AppVersion-2.4.0-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -383,6 +383,26 @@ With `migrations.job.enabled` (the default), a pre-upgrade hook Job runs the mig
 - It runs with the namespace's `default` ServiceAccount unless `migrations.job.serviceAccountName` is set; add `migrations.job.imagePullSecrets` when that ServiceAccount can't pull the api image.
 - An api image without the migration script (2.0.0 prereleases before it) skips the Job.
 
+## Audit log to a SIEM
+
+Mzinga keeps its audit log in the database: changes to every collection, logins and administrative operations. With `auditLog.stdout: true` it also writes each entry to standard output, off by default:
+
+```yaml
+auditLog:
+  stdout: true
+```
+
+- **One JSON object per line,** next to the other logs of the api, backoffice, scheduler, relay and real-time pods. Route the lines with `"type": "mzinga.audit"` in your log aggregator to the SIEM.
+- **Turning it on or off restarts these pods.**
+- **The database stays the complete record.** Lines are written after a change is saved; one can be missing if a pod is killed at that moment.
+- **Lines hold names or email addresses of users.** Consider it for access to the aggregator and its retention.
+
+### Reads
+
+`auditLog.reads: true` also records which records logged-in users and API clients read, in the database and, with `stdout`, on standard output. It is off by default, because one page of the backoffice reads several collections: expect many more entries, and plan database and aggregator space for them. Anonymous visitors of a website aren't recorded.
+
+The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
+
 ## Scheduled tasks
 
 Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron schedule, from a loop inside the server; see "Scheduled tasks" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#scheduled-tasks). `scheduler.mode` selects where the loop runs:
@@ -659,7 +679,7 @@ backoffice:
 | rabbitmq.config | string | `"vm_memory_high_watermark.absolute = 300MB\ndisk_free_limit.absolute = 500MB\n"` | Lines added to `rabbitmq.conf`. Publishers wait above the memory limit; keep it well below `resources.limits.memory`. |
 | rabbitmq.networkPolicy.enabled | bool | `true` | Let only Mzinga connect. It has an effect when the cluster enforces NetworkPolicies, and none otherwise. |
 | rabbitmq.networkPolicy.extraFrom | list | `[]` | Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g. `[{podSelector: {matchLabels: {app: my-app}}}]`. |
-| kestra | object | `{"affinity":{},"drainSeconds":60,"enabled":false,"existingSecret":"","externalDatabase":{"caSecret":{"key":"ca.crt","name":""},"cidrs":["0.0.0.0/0"],"database":"kestra","existingSecret":"","host":"","passwordKey":"password","port":5432,"sslMode":"require","username":"kestra"},"http":{"deniedAddresses":["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]},"image":{"registry":"ghcr.io","repository":"mzinga-io/mzinga-kestra","tag":"0.6.0"},"imagePullSecrets":[],"javaOpts":"-Xmx768m","name":"kestra","networkPolicy":{"enabled":true,"extraEgress":[],"internet":{"enabled":true,"except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","169.254.0.0/16"]},"rabbitmq":[]},"postgresql":{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"30 3 * * *"},"enabled":true,"image":{"registry":"docker.io","repository":"postgres","tag":"17-alpine"},"name":"kestra-postgresql","persistence":{"size":"8Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]},"resources":{"limits":{"memory":"1536Mi"},"requests":{"cpu":"100m","memory":"900Mi"}},"retentionDays":30,"terminationGracePeriodSeconds":90,"tolerations":[],"username":"mzinga@example.com","workerThreads":32}` | [Kestra](https://kestra.io), the engine for Mzinga pipelines. In preview, off by default. See [Kestra](#kestra). |
+| kestra | object | `{"affinity":{},"drainSeconds":60,"enabled":false,"existingSecret":"","externalDatabase":{"caSecret":{"key":"ca.crt","name":""},"cidrs":["0.0.0.0/0"],"database":"kestra","existingSecret":"","host":"","passwordKey":"password","port":5432,"sslMode":"require","username":"kestra"},"http":{"deniedAddresses":["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]},"image":{"registry":"ghcr.io","repository":"mzinga-io/mzinga-kestra","tag":"0.7.0"},"imagePullSecrets":[],"javaOpts":"-Xmx768m","name":"kestra","networkPolicy":{"enabled":true,"extraEgress":[],"internet":{"enabled":true,"except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","169.254.0.0/16"]},"rabbitmq":[]},"postgresql":{"affinity":{},"backup":{"enabled":true,"keep":7,"schedule":"30 3 * * *"},"enabled":true,"image":{"registry":"docker.io","repository":"postgres","tag":"17-alpine"},"name":"kestra-postgresql","persistence":{"size":"8Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"50m","memory":"256Mi"}},"tolerations":[]},"resources":{"limits":{"memory":"1536Mi"},"requests":{"cpu":"100m","memory":"900Mi"}},"retentionDays":30,"temporaryStorage":"10Gi","terminationGracePeriodSeconds":90,"tolerations":[],"username":"mzinga@example.com","workerThreads":32}` | [Kestra](https://kestra.io), the engine for Mzinga pipelines. In preview, off by default. See [Kestra](#kestra). |
 | kestra.enabled | bool | `false` | Install Kestra, and its PostgreSQL unless `kestra.postgresql.enabled` is false. |
 | kestra.image.repository | string | `"mzinga-io/mzinga-kestra"` | Kestra 2.0 (long-term support) with the plugins Mzinga uses. |
 | kestra.username | string | `"mzinga@example.com"` | User name of Kestra's basic authentication (an email address). The password is generated. |
@@ -668,6 +688,7 @@ backoffice:
 | kestra.retentionDays | int | `30` | Days that finished runs are kept. |
 | kestra.drainSeconds | int | `60` | Seconds Kestra waits for running tasks when it stops. |
 | kestra.terminationGracePeriodSeconds | int | `90` | Must be greater than `drainSeconds`. |
+| kestra.temporaryStorage | string | `"10Gi"` | Largest size of Kestra's temporary files, for example the files that pipelines work with. Above it, Kubernetes restarts Kestra instead of letting it fill the disk of the node. |
 | kestra.http.deniedAddresses | list | `["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","::1/128","fc00::/7","fe80::/10"]` | Addresses that the HTTP requests of pipelines can't reach, so that pipeline authors can't use Kestra to call services inside the cluster. Names that resolve to them are refused too. There is no list of exceptions: to allow an internal address, replace its range with narrower ones. |
 | kestra.postgresql.enabled | bool | `true` | PostgreSQL for Kestra, installed only when `kestra.enabled` is true. Set to false to use your own: see `kestra.externalDatabase`. |
 | kestra.postgresql.persistence.storageClassName | string | `""` | Empty: the cluster's default StorageClass. |
@@ -688,6 +709,9 @@ backoffice:
 | pvc_sync_hook.debug | bool | `false` |  |
 | pvc_sync_hook.enabled | bool | `false` |  |
 | pvc_sync_hook.tolerations | list | `[]` |  |
+| auditLog | object | `{"reads":false,"stdout":false}` | Audit log. See [Audit log to a SIEM](#audit-log-to-a-siem). |
+| auditLog.stdout | bool | `false` | Also write each audit entry to standard output, as one line of JSON, so that a log aggregator can send it to a SIEM (`AUDIT_LOG_STDOUT`). Off by default. Needs Mzinga apps 2.4 or later. |
+| auditLog.reads | bool | `false` | Also record which records logged-in users and API clients read (`AUDIT_LOG_READS`). Off by default: it adds many entries. Needs Mzinga apps 2.4 or later. |
 | scheduler | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"intervalMs":null,"mode":"app","name":"mzinga-scheduler","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule. |
 | scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
 | scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |

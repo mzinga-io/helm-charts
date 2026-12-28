@@ -14,6 +14,12 @@ tests:
       - equal: {path: spec.template.spec.automountServiceAccountToken, value: false}
       - equal: {path: spec.template.spec.serviceAccountName, value: kestra}
       - equal: {path: "spec.template.spec.initContainers[0].args", value: [kestra-postgresql, "5432"]}
+  - it: limits the temporary files
+    template: kestra/deployment.yaml
+    set: {kestra.enabled: true, kestra.temporaryStorage: 5Gi}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: spec.template.spec.volumes, content: {name: tmp, emptyDir: {sizeLimit: 5Gi}}}
   - it: lets Mzinga touch only the Kestra Deployment and the credentials Secret
     template: kestra/rbac.yaml
     set: {kestra.enabled: true}

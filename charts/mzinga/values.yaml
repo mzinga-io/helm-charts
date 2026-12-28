@@ -214,6 +214,9 @@ kestra:
   resources:
     requests: {cpu: 100m, memory: 900Mi}
     limits: {memory: 1536Mi}
+  # -- Largest size of Kestra's temporary files, for example the files that pipelines work with. Above it, Kubernetes restarts Kestra
+  # instead of letting it fill the disk of the node.
+  temporaryStorage: 10Gi
   affinity: {}
   tolerations: []
   http:
@@ -294,6 +297,14 @@ pvc_sync_hook:
   ## Additional tolerations for pvc sync hook job
   ##
   tolerations: []
+
+# -- Audit log. See [Audit log to a SIEM](#audit-log-to-a-siem).
+auditLog:
+  # -- Also write each audit entry to standard output, as one line of JSON, so that a log aggregator can send it to a SIEM (`AUDIT_LOG_STDOUT`).
+  # Off by default. Needs Mzinga apps 2.4 or later.
+  stdout: false
+  # -- Also record which records logged-in users and API clients read (`AUDIT_LOG_READS`). Off by default: it adds many entries. Needs Mzinga apps 2.4 or later.
+  reads: false
 
 # -- Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule.
 scheduler:

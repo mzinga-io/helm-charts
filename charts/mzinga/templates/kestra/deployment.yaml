@@ -121,7 +121,7 @@ spec:
         - name: storage
           persistentVolumeClaim: {claimName: {{ .Values.tenant.name }}-pvc-{{ .Values.tenant.tier }}}
         - name: tmp
-          emptyDir: {}
+          emptyDir: {sizeLimit: {{ $k.temporaryStorage }}}
         {{- with (include "mzinga.kestra.databaseCa" .) }}
         - name: database-ca
           secret: {secretName: {{ . }}, items: [{key: {{ $k.externalDatabase.caSecret.key }}, path: ca.crt}]}

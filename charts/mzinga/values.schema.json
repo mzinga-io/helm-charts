@@ -713,6 +713,20 @@
                 }
             }
         },
+        "auditLog": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "stdout": {
+                    "description": "Also write each audit entry to standard output, as one line of JSON.",
+                    "type": "boolean"
+                },
+                "reads": {
+                    "description": "Also record which records logged-in users and API clients read.",
+                    "type": "boolean"
+                }
+            }
+        },
         "scheduler": {
             "type": "object",
             "properties": {

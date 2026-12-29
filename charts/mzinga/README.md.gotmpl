@@ -16,7 +16,7 @@
 
 ## Overview
 
-Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally the sync service and, for [minimal setups](#mongodb-and-rabbitmq), a MongoDB replica set and RabbitMQ. It can also install [Kestra](#kestra), which runs Mzinga's pipelines (preview, off by default). Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
+Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally the sync service and, for [minimal setups](#mongodb-and-rabbitmq), a MongoDB replica set and RabbitMQ. It can also install [Kestra](#kestra), which runs Mzinga's pipelines (off by default). Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
 
 📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io), in particular [Helm chart](https://docs.mzinga.io/run/helm-chart), [Upgrading to Apps 2.0](https://docs.mzinga.io/upgrading/upgrading-mzinga-apps-2.0) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
 
@@ -188,7 +188,7 @@ It replaces every collection in the dump. Collections created after it stay.
 
 ## Kestra
 
-> **Preview, off by default.** It needs mzinga-apps 2.3.0 or later.
+> **Off by default.** An official feature from mzinga-apps 2.5; in 2.3 and 2.4 it was a preview.
 
 [Kestra](https://kestra.io) runs the pipelines that you create in Mzinga. Users work in Mzinga. Kestra has no hostname of its own: the backoffice shows its pages under `/kestra`, to look at a pipeline's runs and to start one by hand.
 
@@ -261,7 +261,7 @@ Backups are up to you. Choose before the first pipeline: the chart doesn't move 
 
 Pipelines send requests to addresses that users enter. Two things keep them away from the services inside your cluster:
 
-- **Refused addresses:** Kestra refuses HTTP requests to private, loopback and link-local addresses, also when a name resolves to one (`kestra.http.deniedAddresses`). It covers HTTP requests only, not Kafka or RabbitMQ connections, and not the AI and cloud storage steps: there only an `admin` can enter a server's address. With network policies on, an AI server inside the network also needs `kestra.networkPolicy.extraEgress`. There is no list of exceptions. To allow an internal address, replace the range it belongs to with narrower ones.
+- **Refused addresses:** Kestra refuses HTTP requests to private, loopback and link-local addresses, also when a name resolves to one (`kestra.http.deniedAddresses`). It covers HTTP requests only, not Kafka or RabbitMQ connections, and not the AI, cloud storage and data lake steps: there only an `admin` can enter a server's address. With network policies on, an AI server inside the network also needs `kestra.networkPolicy.extraEgress`. There is no list of exceptions. To allow an internal address, replace the range it belongs to with narrower ones.
 - **Network policies:** only Mzinga reaches Kestra, and only Kestra and its backup reach the bundled PostgreSQL. Kestra reaches Mzinga, its database, DNS, the RabbitMQ installed by this chart and addresses outside the cluster. Open the rest with `kestra.networkPolicy.rabbitmq` and `kestra.networkPolicy.extraEgress`.
 
 **We recommend a cluster whose network plugin enforces [NetworkPolicies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)** (for example Cilium or Calico). They are not required: without that support, Kubernetes accepts them, they have no effect, and everything else works the same.

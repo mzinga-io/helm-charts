@@ -1,8 +1,24 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  {{- /* A value in backoffice.customization wins: the same key twice isn't valid. */}}
+  {{- $customization := .Values.backoffice.customization | default dict }}
+  {{- if and .Values.mcp.enabled (not (hasKey $customization "MCP_BACKOFFICE_ENABLED")) }}
+  MCP_BACKOFFICE_ENABLED: "true"
+  {{- end }}
+  {{- if and .Values.mcp.allowedOrigins (not (hasKey $customization "MCP_ALLOWED_ORIGINS")) }}
+  MCP_ALLOWED_ORIGINS: {{ join "," .Values.mcp.allowedOrigins | quote }}
+  {{- end }}
   name: {{ .Values.backoffice.name }}-customization
   labels:
     helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
 data:
+  {{- /* A value in backoffice.customization wins: the same key twice isn't valid. */}}
+  {{- $customization := .Values.backoffice.customization | default dict }}
+  {{- if and .Values.mcp.enabled (not (hasKey $customization "MCP_BACKOFFICE_ENABLED")) }}
+  MCP_BACKOFFICE_ENABLED: "true"
+  {{- end }}
+  {{- if and .Values.mcp.allowedOrigins (not (hasKey $customization "MCP_ALLOWED_ORIGINS")) }}
+  MCP_ALLOWED_ORIGINS: {{ join "," .Values.mcp.allowedOrigins | quote }}
+  {{- end }}
 {{- include "mzinga.customization" (dict "workload" "backoffice" "context" $) | nindent 2 }}

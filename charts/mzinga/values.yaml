@@ -306,6 +306,13 @@ auditLog:
   # -- Also record which records logged-in users and API clients read (`AUDIT_LOG_READS`). Off by default: it adds many entries. Needs Mzinga apps 2.4 or later.
   reads: false
 
+# -- AI assistants that work in Mzinga through the Model Context Protocol. See [AI assistants](#ai-assistants-mcp).
+mcp:
+  # -- Serve `/api/mcp` on the backoffice (`MCP_BACKOFFICE_ENABLED`). Off by default. Needs Mzinga apps 2.6 or later.
+  enabled: false
+  # -- Web pages, other than the backoffice itself, whose scripts may call it (`MCP_ALLOWED_ORIGINS`), for example `https://assistant.example.com`.
+  allowedOrigins: []
+
 # -- Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule.
 scheduler:
   # -- Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once).

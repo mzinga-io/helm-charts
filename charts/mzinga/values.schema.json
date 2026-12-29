@@ -727,6 +727,24 @@
                 }
             }
         },
+        "mcp": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "description": "Serve the MCP server for AI assistants on the backoffice.",
+                    "type": "boolean"
+                },
+                "allowedOrigins": {
+                    "description": "Web pages, other than the backoffice, whose scripts may call it.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "pattern": "^https?://[^/,\\s]+$"
+                    }
+                }
+            }
+        },
         "scheduler": {
             "type": "object",
             "properties": {

@@ -24,6 +24,11 @@ tests:
       - equal:
           path: data.MCP_ALLOWED_ORIGINS
           value: "https://a.example.com,https://b.example.com"
+      # Only in data, not among the metadata.
+      - notExists:
+          path: metadata.MCP_BACKOFFICE_ENABLED
+      - notExists:
+          path: metadata.MCP_ALLOWED_ORIGINS
   - it: takes only the origin of a page
     set:
       mcp.enabled: true

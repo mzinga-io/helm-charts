@@ -184,7 +184,7 @@ rabbitmq:
     # -- Other clients to let in (also to the management port), such as your event consumers, as NetworkPolicy peers, e.g.
     # `[{podSelector: {matchLabels: {app: my-app}}}]`.
     extraFrom: []
-# -- [Kestra](https://kestra.io), the engine for Mzinga pipelines. In preview, off by default. See [Kestra](#kestra).
+# -- [Kestra](https://kestra.io), the engine for Mzinga pipelines. Off by default. See [Kestra](#kestra).
 kestra:
   # -- Install Kestra, and its PostgreSQL unless `kestra.postgresql.enabled` is false.
   enabled: false
@@ -193,7 +193,7 @@ kestra:
     registry: ghcr.io
     # -- Kestra 2.0 (long-term support) with the plugins Mzinga uses.
     repository: mzinga-io/mzinga-kestra
-    tag: 0.7.0
+    tag: 1.0.0
   imagePullSecrets: []
   # -- User name of Kestra's basic authentication (an email address). The password is generated.
   username: mzinga@example.com

@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.6.3](https://img.shields.io/badge/Version-2.6.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.5.1](https://img.shields.io/badge/AppVersion-2.5.1-informational?style=flat-square)
+![Version: 2.7.0](https://img.shields.io/badge/Version-2.7.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.6.0](https://img.shields.io/badge/AppVersion-2.6.0-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -28,7 +28,7 @@ Kubernetes: `>=1.25.0-0`
 
 ## Overview
 
-Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally the sync service and, for [minimal setups](#mongodb-and-rabbitmq), a MongoDB replica set and RabbitMQ. It can also install [Kestra](#kestra), which runs Mzinga's pipelines (off by default). Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
+Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally the sync service and, for [minimal setups](#mongodb-and-rabbitmq), a MongoDB replica set and RabbitMQ. It can also install [Kestra](#kestra), which runs Mzinga's pipelines (off by default). With apps 2.6 it can turn on [AI assistants](#ai-assistants-mcp) and [privileged identity management](#privileged-identity-management), both off by default. Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
 
 📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io), in particular [Helm chart](https://docs.mzinga.io/run/helm-chart), [Upgrading to Apps 2.0](https://docs.mzinga.io/upgrading/upgrading-mzinga-apps-2.0) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
 
@@ -296,14 +296,14 @@ events:
   secretRef: example-events-secrets
 ```
 
-The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `MZINGA_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
+The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions and, from apps 2.6, the second step at login; without it a key derived from `MZINGA_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
 
 ```bash
 kubectl create secret generic example-events-secrets \
   --from-literal=MZINGA_SECRETS_KEY="$(openssl rand -base64 32)"
 ```
 
-Keep `MZINGA_SECRETS_KEY` once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
+Set it at the start. With apps 2.6 or later you can also add it later: what was stored before stays readable as long as `secret` is the same. With earlier apps, secrets stored before can't be read then, and signed deliveries fail. Keep it once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
 
 ## Availability
 
@@ -362,6 +362,14 @@ Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the dat
 - `backoffice.customization` no longer sets placeholder images for the logo and icon: the admin UI shows the Mzinga logo and mark. Releases that set `PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC` or `PAYLOAD_PUBLIC_CUSTOM_ICON_SRC` in their own values keep their images; a release that copied the placeholder URLs can delete them.
 - The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
 
+### Upgrading to Mzinga apps 2.6
+
+The values stay the same, and there is no data migration. Three things are worth a look:
+
+- **`MZINGA_SECRETS_KEY`** (see [Event delivery](#event-delivery)) also encrypts the second step at login. Set it best before the first person uses an authenticator app; without it, the apps stop working when `secret` changes. If event subscriptions already sign their deliveries without it, add it only after the upgrade to apps 2.6.
+- **New passwords have to keep [rules](#password-rules):** 12 characters, with an uppercase letter, a lowercase letter and a number, and not one of the last 12 passwords of the account. Passwords from before go on working. Check scripts that create users.
+- **What works differently** for scripts and pipelines: [Upgrading to Mzinga 2.6](https://docs.mzinga.io/upgrading/upgrading-to-2.6).
+
 ### Upgrading from earlier chart versions
 
 - With client-side apply, which is the Helm 3 default, the first upgrade removes `spec.replicas` from the HPA-managed Deployments (pro and ultra tiers). Kubernetes then sets them to 1 replica until the HPA scales them back up ([Kubernetes docs](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling)). Upgrade at a quiet time.
@@ -401,7 +409,46 @@ auditLog:
 
 `auditLog.reads: true` also records which records logged-in users and API clients read, in the database and, with `stdout`, on standard output. It is off by default, because one page of the backoffice reads several collections: expect many more entries, and plan database and aggregator space for them. Anonymous visitors of a website aren't recorded.
 
+`auditLog.retentionDays` says how long an entry stays in the database: 365 days without it, `0` for ever. A new value counts for new entries. Your log aggregator has a retention of its own.
+
 The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
+
+## Password rules
+
+What a new password of a Mzinga user needs. Without settings: 12 characters, with an uppercase letter, a lowercase letter and a number, and not one of the last 12 passwords of the account. Needs apps 2.6 or later.
+
+```yaml
+passwordRules:
+  minLength: 14
+  require: [uppercase, lowercase, number, symbol]
+  history: 20
+```
+
+- `minLength` goes from 8 to 64. `require: []` asks for the length only. `history` goes from 0, which allows every password again, to 24.
+- **Passwords don't expire,** because regular changes lead to weaker ones. When a policy asks for it, set `maxAgeDays`, for example `90`: the login then asks for a new password after so many days, and nobody is locked out. Scripts that log in with a password stop at that day: use an API client for them.
+- **Passwords from before go on working.** The rules count when somebody sets a new one: in the backoffice, with the API or with the link of an email.
+- **On a new installation** `tenant.password`, for the first user, has to keep them too. Otherwise Mzinga refuses it and the first user is missing.
+- They don't count for logins with an external provider.
+
+## Privileged identity management
+
+Extra protection for what administrators can do, off by default:
+
+```yaml
+privilegedIdentityManagement:
+  enabled: true
+```
+
+- **The role `admin` needs a second step at login.** Who has none sets it up at the next login.
+- **Each administration change asks for a new code,** for example for a user, a role or an access rule.
+- **Every administrator gets an email** about each change.
+
+Before you turn it on:
+
+- **Mzinga needs a mail service** (`sendgridApiKey`): it sends the emails, and the codes for people who log in with an external provider.
+- **API keys and AI assistants can't administer any more,** also with the role `admin`. An automation that changes users, roles or custom entities stops working; content isn't affected.
+
+The details are in "Privileged identity management" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#privileged-identity-management).
 
 ## AI assistants (MCP)
 
@@ -545,6 +592,7 @@ api and backoffice run the same Mzinga server, so set access and SSO variables i
 | `admin` | Everything, including administration (users, custom entity definitions, webhooks, DB indexes, admin operations, scheduled tasks, communications). | Yes |
 | `editor` | Create, read, update and delete content, alerts, forms and form submissions. No administration. | Yes |
 | `mzinga-owner` | On the control-plane instance, manage the organizations, projects, environments and assets it owns. | Yes (Owners only) |
+| `pipelines-admin` | Manage every pipeline and the credentials that pipelines use. No other administration. | Yes |
 | `public` | Frontend users, and the default role of new users (including SSO users). Read through the API; write nothing. | No |
 
 Custom roles and their capabilities (open the backoffice, write content, read the audit log) are managed in Admin > Roles. Only admins can change a user's roles.
@@ -621,7 +669,7 @@ backoffice:
 | tenant.env | string | `"prod"` |  |
 | tenant.firstName | string | `"sample"` |  |
 | tenant.lastName | string | `"tenant"` |  |
-| tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case. |
+| tenant.password | string | `""` | Password of the first admin user, created by the first-user hook when the local login is enabled (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case. It has to keep the `passwordRules`. |
 | tenant.tier | string | `"basic"` | `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings. |
 | tenant.site.title | string | `"Demo frontend"` |  |
 | tenant.site.titleSuffix | string | `"Demo frontend"` |  |
@@ -722,9 +770,17 @@ backoffice:
 | pvc_sync_hook.debug | bool | `false` |  |
 | pvc_sync_hook.enabled | bool | `false` |  |
 | pvc_sync_hook.tolerations | list | `[]` |  |
-| auditLog | object | `{"reads":false,"stdout":false}` | Audit log. See [Audit log to a SIEM](#audit-log-to-a-siem). |
+| auditLog | object | `{"reads":false,"retentionDays":null,"stdout":false}` | Audit log. See [Audit log to a SIEM](#audit-log-to-a-siem). |
 | auditLog.stdout | bool | `false` | Also write each audit entry to standard output, as one line of JSON, so that a log aggregator can send it to a SIEM (`AUDIT_LOG_STDOUT`). Off by default. Needs Mzinga apps 2.4 or later. |
 | auditLog.reads | bool | `false` | Also record which records logged-in users and API clients read (`AUDIT_LOG_READS`). Off by default: it adds many entries. Needs Mzinga apps 2.4 or later. |
+| auditLog.retentionDays | int | `nil` | Days that an entry stays in Mzinga's database (`AUDIT_LOG_RETENTION_DAYS`). Empty: Mzinga's default, 365. `0` keeps entries forever. A new value counts for new entries. Lines on standard output are kept as long as your log aggregator keeps them. |
+| privilegedIdentityManagement | object | `{"enabled":false}` | Extra protection for what administrators can do. See [Privileged identity management](#privileged-identity-management). |
+| privilegedIdentityManagement.enabled | bool | `false` | The role `admin` needs a second step at login, each administration change asks for a new code, and every administrator gets an email about it (`PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED`). Off by default. API keys and AI assistants can't administer then. Needs a mail service (`sendgridApiKey`) and Mzinga apps 2.6 or later. |
+| passwordRules | object | `{"history":12,"maxAgeDays":0,"minLength":12,"require":["uppercase","lowercase","number"]}` | What a new password of a Mzinga user needs. Passwords from before go on working. Not for logins with an external provider. Needs Mzinga apps 2.6 or later. |
+| passwordRules.minLength | int | `12` | Characters, from 8 to 64 (`PASSWORD_MIN_LENGTH`). |
+| passwordRules.require | list | `["uppercase","lowercase","number"]` | At least one of each: `uppercase`, `lowercase`, `number`, `symbol` (`PASSWORD_REQUIRE`). `[]` asks for none. |
+| passwordRules.history | int | `12` | Not one of the last passwords of the account, the one of today included: how many, from 0 (all are allowed) to 24 (`PASSWORD_HISTORY`). |
+| passwordRules.maxAgeDays | int | `0` | Days after which the login asks for a new password, up to 3650 (`PASSWORD_MAX_AGE_DAYS`). `0`: never, the default. Regular changes lead to weaker passwords: only for who has to. |
 | mcp | object | `{"allowedOrigins":[],"enabled":false}` | AI assistants that work in Mzinga through the Model Context Protocol. See [AI assistants](#ai-assistants-mcp). |
 | mcp.enabled | bool | `false` | Serve `/api/mcp` on the backoffice (`MCP_BACKOFFICE_ENABLED`). Off by default. Needs Mzinga apps 2.6 or later. |
 | mcp.allowedOrigins | list | `[]` | Web pages, other than the backoffice itself, whose scripts may call it (`MCP_ALLOWED_ORIGINS`), for example `https://assistant.example.com`. |

@@ -44,9 +44,11 @@ spec:
       {{- end }}
       {{- include "mzinga.affinity" (dict "affinity" .Values.api.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" (concat .Values.api.tolerations .Values.migrations.job.tolerations | default list) "context" $) | nindent 6 }}
+      {{- with (include "mzinga.containerUser.pod" $) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: migrations
           {{- include "mzinga.image" (dict "image" .Values.api.image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
+          {{- with (include "mzinga.containerUser.container" $) }}{{ . | nindent 10 }}{{- end }}
           imagePullPolicy: Always
           command:
             - /bin/sh

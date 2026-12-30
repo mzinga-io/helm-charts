@@ -565,6 +565,38 @@
                 }
             }
         },
+        "containerUser": {
+            "description": "User and rights of the Mzinga pods",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "runAsRoot": {
+                    "description": "Run as root, as before Mzinga 2.7. Needed for images older than 2.7.0.",
+                    "type": "boolean"
+                },
+                "pod": {
+                    "description": "securityContext of the pods",
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                },
+                "container": {
+                    "description": "securityContext of the containers",
+                    "type": [
+                        "object",
+                        "null"
+                    ]
+                },
+                "fixVolumeOwner": {
+                    "description": "Give the tenant volume to user 1000 before Mzinga starts. Empty: only for the hostPath volume of the chart.",
+                    "type": [
+                        "boolean",
+                        "null"
+                    ]
+                }
+            }
+        },
         "persistence": {
             "description": "Persistence section describe which volumes and claims will be created",
             "type": "object",

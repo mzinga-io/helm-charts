@@ -347,6 +347,34 @@ The chart can't see what is on the volume. On an existing tenant, go in this ord
 3. Set `persistence.enabled: false`. Claims, volumes and files stay, so you can go back by setting it to `true`.
 4. Later, with a backup of the volume, remove it. Claims that the chart created go with `persistence.manageVolumes: false`. What happens to the files then depends on the reclaim policy of the volume. Claims created outside the chart are removed where they were created.
 
+### Container user
+
+From Mzinga 2.7 the pods with a Mzinga image run as user and group 1000, not as root, and without extra rights. Mzinga writes uploads to the tenant volume, so user 1000 must be able to write there:
+
+| Volume | What happens |
+|---|---|
+| Azure Files with the mount options `uid=1000` and `gid=1000`, as in the chart's examples | Nothing to do |
+| Volumes that support `fsGroup`, most block storage | Kubernetes gives the files to group 1000 at the first start. With many files this takes a while |
+| The hostPath volume that the chart creates without a cloud storage class | An init container gives the files to user 1000 |
+| Others, such as NFS or EFS without an access point | Set `containerUser.fixVolumeOwner: true` for the same init container, or change the owner yourself |
+
+- If user 1000 can't write, Mzinga starts and existing files open, but uploads fail. The log has a warning that names the folder.
+- The init container runs as root, only to change the owner. Where the cluster forbids that, set `containerUser.fixVolumeOwner: false` and change the owner of the folder once.
+- `containerUser.pod` and `containerUser.container` are the two `securityContext`. Keep the user at 1000: the images don't start with another one, except root.
+
+To go back to root, for example until the volume is ready:
+
+```yaml
+containerUser:
+  runAsRoot: true
+```
+
+### Upgrading to Mzinga apps 2.7
+
+- **The pods no longer run as root.** With uploads on a volume, look at the table in [Container user](#container-user) first.
+- **Images older than 2.7.0 need root.** With such a tag in `image.tag`, the chart stops with a message: remove the tag, or set `containerUser.runAsRoot: true`.
+- **The images have no `npm`, `bash` or `curl` any more.** Use `sh`, `wget` and `node` in scripts that run something inside the pods.
+
 ### Upgrading to chart 2.0
 
 Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 is chart 0.13.6 and apps 1.0.0 is apps 0.31.1, renumbered without changes so that the three share the major version: upgrading from 0.x to 1.0.0 changes nothing, and these steps apply from 1.x and from any 0.x release alike. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0` instead.

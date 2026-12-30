@@ -899,6 +899,31 @@ storageClasses:
     #   allowVolumeExpansion: true
     #   volumeBindingMode: WaitForFirstConsumer
 
+# -- User and rights of the Mzinga pods (api, backoffice, ws, relay, scheduler and the jobs with the api image). See
+# [Container user](#container-user).
+containerUser:
+  # -- Run as root, as the chart did before Mzinga 2.7. Needed for images older than 2.7.0. `pod` and `container` below
+  # don't count then.
+  runAsRoot: false
+  # -- `securityContext` of the pods. `fsGroup` lets the group 1000 write to volumes that support it.
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  # -- `securityContext` of the containers.
+  container:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  # -- Give the tenant volume to user 1000 before Mzinga starts, in an init container that runs as root. Empty: only for
+  # the hostPath volume that the chart creates without a cloud storage class, where `fsGroup` has no effect.
+  # `true`: for other volumes that ignore `fsGroup`, such as NFS. The folder `kestra` keeps its owners.
+  fixVolumeOwner: null
+
 # -- Persistence section describe which volumes and claims will be created
 persistence:
   # -- Mount the tenant volume in the workloads. `false`: they get an empty folder of the pod instead, and need no

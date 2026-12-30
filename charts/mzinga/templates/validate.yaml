@@ -7,3 +7,4 @@
 {{- include "mzinga.bundled.validate" . }}
 {{- include "mzinga.kestra.validate" . }}
 {{- include "mzinga.persistence.validate" . }}
+{{- include "mzinga.containerUser.validate" . }}

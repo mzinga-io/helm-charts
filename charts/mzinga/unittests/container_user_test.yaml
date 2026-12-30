@@ -1,0 +1,150 @@
+suite: test the user of the Mzinga pods
+templates:
+  - templates/api.yaml
+  - templates/backoffice.yaml
+  - templates/ws.yaml
+  - templates/relay/deployment.yaml
+  - templates/scheduler/deployment.yaml
+  - templates/migrations-job.yaml
+  - templates/validate.yaml
+  - templates/api-configMap.yaml
+  - templates/backoffice-configMap.yaml
+  - templates/common-configMap.yaml
+  - templates/ws-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+  upgrade: true
+set:
+  tenant.name: sample-app
+  ws.enabled: true
+tests:
+  - it: should run every Mzinga workload as user 1000 without extra rights
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+      - templates/ws.yaml
+      - templates/migrations-job.yaml
+    documentSelector:
+      path: $[?(@.kind == "Deployment" || @.kind == "Job")].kind
+      skipEmptyTemplates: true
+      matchMany: true
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile: {type: RuntimeDefault}
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+
+  - it: should run as root when asked, without an init container
+    templates:
+      - templates/api.yaml
+      - templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+      matchMany: true
+    set:
+      containerUser.runAsRoot: true
+      containerUser.fixVolumeOwner: true
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value: {runAsUser: 0}
+      - notExists:
+          path: spec.template.spec.containers[0].securityContext
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: should give the hostPath volume of the chart to user 1000
+    template: templates/backoffice.yaml
+    documentSelector: &deployment
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: volume-owner
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].image
+          pattern: "/mzinga-backoffice:"
+      - equal:
+          path: spec.template.spec.initContainers[0].command[3]
+          value: /app/sample-app
+      - equal:
+          path: spec.template.spec.initContainers[0].securityContext.runAsUser
+          value: 0
+
+  - it: should leave volumes made outside the chart alone
+    template: templates/api.yaml
+    documentSelector: *deployment
+    set:
+      persistence.manageVolumes: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: should give other volumes to user 1000 when asked
+    template: templates/api.yaml
+    documentSelector: *deployment
+    set:
+      persistence.manageVolumes: false
+      containerUser.fixVolumeOwner: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 1
+
+  - it: should not touch the volume when told so
+    template: templates/api.yaml
+    documentSelector: *deployment
+    set:
+      containerUser.fixVolumeOwner: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: should have no init container without the tenant volume
+    template: templates/api.yaml
+    documentSelector: *deployment
+    set:
+      storage.provider: s3
+      storage.config: {S3_BUCKET: sample-bucket, S3_REGION: eu-west-1}
+      persistence.enabled: false
+      containerUser.fixVolumeOwner: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: should refuse an image older than 2.7.0
+    template: templates/validate.yaml
+    set:
+      backoffice.image.tag: 2.6.1
+    asserts:
+      - failedTemplate:
+          errorPattern: backoffice.image.tag is 2.6.1, and images older than 2.7.0 run as root
+
+  - it: should accept an older image as root
+    template: templates/validate.yaml
+    set:
+      containerUser.runAsRoot: true
+      api.image.tag: 2.6.1
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should accept prereleases of 2.7.0 and tags that are not versions
+    template: templates/validate.yaml
+    set:
+      api.image.tag: 2.7.0-beta.1
+      backoffice.image.tag: latest
+    asserts:
+      - notFailedTemplate: {}

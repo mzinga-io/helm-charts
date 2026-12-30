@@ -16,7 +16,7 @@
 
 ## Overview
 
-Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally the sync service and, for [minimal setups](#mongodb-and-rabbitmq), a MongoDB replica set and RabbitMQ. It can also install [Kestra](#kestra), which runs Mzinga's pipelines (off by default). Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
+Deploys one Mzinga instance ([mzinga-apps](https://github.com/mzinga-io/mzinga-apps)): the API, the backoffice (admin panel), the optional real-time service (`ws`), and optionally the sync service and, for [minimal setups](#mongodb-and-rabbitmq), a MongoDB replica set and RabbitMQ. It can also install [Kestra](#kestra), which runs Mzinga's pipelines (off by default). With apps 2.6 it can turn on [AI assistants](#ai-assistants-mcp) and [privileged identity management](#privileged-identity-management), both off by default. Images come from `ghcr.io/mzinga-io/mzinga-api` and `ghcr.io/mzinga-io/mzinga-backoffice`; with `tag` empty, each uses the chart's `appVersion`.
 
 📖 **Documentation:** [docs.mzinga.io](https://docs.mzinga.io), in particular [Helm chart](https://docs.mzinga.io/run/helm-chart), [Upgrading to Apps 2.0](https://docs.mzinga.io/upgrading/upgrading-mzinga-apps-2.0) and [Versions and support](https://docs.mzinga.io/upgrading/versions-and-support).
 
@@ -284,14 +284,14 @@ events:
   secretRef: example-events-secrets
 ```
 
-The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions; without it a key derived from `MZINGA_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
+The Secret can hold `MZINGA_SECRETS_KEY` (encrypts the signing secrets of event subscriptions and, from apps 2.6, the second step at login; without it a key derived from `MZINGA_SECRET` is used) and `HOOKS_SIGNING_SECRET` (signs v2 HTTP deliveries of `HOOKSURL_*` subscriptions):
 
 ```bash
 kubectl create secret generic example-events-secrets \
   --from-literal=MZINGA_SECRETS_KEY="$(openssl rand -base64 32)"
 ```
 
-Keep `MZINGA_SECRETS_KEY` once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
+Set it at the start: secrets stored before it was set can't be read afterwards, and signed deliveries then fail. Keep it once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
 
 ## Availability
 
@@ -349,6 +349,13 @@ Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the dat
 - `api.customization` and `backoffice.customization` are empty by default. The chart adds its defaults (`MZINGA_PUBLIC_DISABLED_ENTITIES_SLUGS`, and `MZINGA_PUBLIC_DISABLE_LOCAL_STRATEGY: "0"` on the backoffice) only when the release sets neither the `MZINGA_` nor the `PAYLOAD_` name, so a release keeps its values under either name (see [Variable names](#variable-names)).
 - `backoffice.customization` no longer sets placeholder images for the logo and icon: the admin UI shows the Mzinga logo and mark. Releases that set `PAYLOAD_PUBLIC_CUSTOM_LOGO_SRC` or `PAYLOAD_PUBLIC_CUSTOM_ICON_SRC` in their own values keep their images; a release that copied the placeholder URLs can delete them.
 - The sync service (`sync.enabled`) needs `sync.mzinga.apiKey`, or `sync.existingSecret`: the chart no longer ships a placeholder. Use an API client key.
+
+### Upgrading to Mzinga apps 2.6
+
+The values stay the same, and there is no data migration. Two things are worth a look:
+
+- **`MZINGA_SECRETS_KEY`** (see [Event delivery](#event-delivery)) also encrypts the second step at login. Set it before the first person uses an authenticator app; without it, the apps stop working when `secret` changes. Don't add it when event subscriptions already sign their deliveries without it.
+- **What works differently** for scripts and pipelines: [Upgrading to Mzinga 2.6](https://docs.mzinga.io/upgrading/upgrading-to-2.6).
 
 ### Upgrading from earlier chart versions
 
@@ -555,6 +562,7 @@ api and backoffice run the same Mzinga server, so set access and SSO variables i
 | `admin` | Everything, including administration (users, custom entity definitions, webhooks, DB indexes, admin operations, scheduled tasks, communications). | Yes |
 | `editor` | Create, read, update and delete content, alerts, forms and form submissions. No administration. | Yes |
 | `mzinga-owner` | On the control-plane instance, manage the organizations, projects, environments and assets it owns. | Yes (Owners only) |
+| `pipelines-admin` | Manage every pipeline and the credentials that pipelines use. No other administration. | Yes |
 | `public` | Frontend users, and the default role of new users (including SSO users). Read through the API; write nothing. | No |
 
 Custom roles and their capabilities (open the backoffice, write content, read the audit log) are managed in Admin > Roles. Only admins can change a user's roles.

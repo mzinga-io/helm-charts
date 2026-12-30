@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.7.0](https://img.shields.io/badge/Version-2.7.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.6.0](https://img.shields.io/badge/AppVersion-2.6.0-informational?style=flat-square)
+![Version: 2.8.0](https://img.shields.io/badge/Version-2.8.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.6.0](https://img.shields.io/badge/AppVersion-2.6.0-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -338,6 +338,26 @@ nodePool:
 - The chart then creates no PersistentVolume, PersistentVolumeClaim, StorageClass or storage credentials Secret. Workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`; `pvc_sync_hook` mounts `<tenant>-pvc-basic`, `-pro` and `-ultra` (and `-custom` on the custom tier), so create them all.
 - The custom tier no longer requires `persistence.volumes.custom`.
 - `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
+
+### Running without the tenant volume
+
+The workloads mount the tenant volume, which needs ReadWriteMany storage such as Azure Files or EFS. When every file is in cloud storage nothing uses it any more, and you can leave it out:
+
+```yaml
+storage:
+  provider: s3  # or azure, gcs
+persistence:
+  enabled: false
+```
+
+Each pod then gets an empty folder in its place, which is lost with the pod. The chart refuses the setting while something still keeps files on the volume: `storage.provider: local`, `STORAGE_COLLECTIONS` in `storage.config` (the other collections stay on the volume), `kestra.enabled`, `pvc_sync_hook.enabled` or `sampleFrontend.enabled`.
+
+The chart can't see what is on the volume. On an existing tenant, go in this order:
+
+1. Set `storage.provider`, keep the volume, and migrate the uploaded files: the migration reads them from the volume.
+2. Check that no file is missing, and that the logs don't contain `Could not move "<slug>" into the customEntities collection, still read from its file`. Such a definition exists only on the volume, and its collection disappears without it.
+3. Set `persistence.enabled: false`. Claims, volumes and files stay, so you can go back by setting it to `true`.
+4. Later, with a backup of the volume, remove it. Claims that the chart created go with `persistence.manageVolumes: false`. What happens to the files then depends on the reclaim policy of the volume. Claims created outside the chart are removed where they were created.
 
 ### Upgrading to chart 2.0
 
@@ -986,6 +1006,7 @@ backoffice:
 | storageClasses.azure | object | `{}` | Storage classes to use Azure file shares. Refer to this documentation: https://learn.microsoft.com/en-us/azure/aks/azure-csi-files-storage-provision |
 | storageClasses.aws | object | `{}` | Storage classes to use AWS Elastic File system. refer to this documentation: https://aws.amazon.com/blogs/containers/introducing-efs-csi-dynamic-provisioning/ |
 | storageClasses.google | object | `{}` | Storage classes to use Google Filestore. refer to this documentation: https://cloud.google.com/filestore/docs/csi-driver#storage-class |
-| persistence | object | `{"manageVolumes":true,"volumes":{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}}` | Persistence section describe which volumes and claims will be created |
+| persistence | object | `{"enabled":true,"manageVolumes":true,"volumes":{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}}` | Persistence section describe which volumes and claims will be created |
+| persistence.enabled | bool | `true` | Mount the tenant volume in the workloads. `false`: they get an empty folder of the pod instead, and need no ReadWriteMany storage. Only when every file is in cloud storage: the chart refuses it with `storage.provider: local`, `STORAGE_COLLECTIONS`, `kestra.enabled`, `pvc_sync_hook.enabled` or `sampleFrontend.enabled`. It deletes no claim: see [Running without the tenant volume](#running-without-the-tenant-volume). |
 | persistence.manageVolumes | bool | `true` | Create the tenant volumes: the `<tenant>-pvc-<name>` claims in `volumes`, the storage classes in `storageClasses` and, with no cloud storage class, the `local` StorageClass and a hostPath PersistentVolume. `false`: the chart creates none of them and the workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`, created outside the chart (for example by Terraform). `pvc_sync_hook` then needs the `basic`, `pro` and `ultra` claims. |
 | persistence.volumes | object | `{"basic":{"capacity":"10Gi","mountOptions":["dir_mode=0777","file_mode=0777","uid=1000","gid=1000","mfsymlinks","nobrl"],"reclaimPolicy":"Retain"}}` | Volumes specification |

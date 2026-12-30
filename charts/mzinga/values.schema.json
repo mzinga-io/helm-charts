@@ -737,6 +737,27 @@
                 }
             }
         },
+        "passwordRules": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "minLength": {
+                    "description": "Characters that a new password needs at least.",
+                    "type": "integer",
+                    "minimum": 8,
+                    "maximum": 64
+                },
+                "require": {
+                    "description": "What a new password needs at least one of each.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                        "type": "string",
+                        "enum": ["uppercase", "lowercase", "number", "symbol"]
+                    }
+                }
+            }
+        },
         "mcp": {
             "type": "object",
             "additionalProperties": false,

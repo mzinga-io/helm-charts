@@ -10,6 +10,7 @@ tenant:
   lastName: "tenant"
   # -- Password of the first admin user, created by the first-user hook when the local login is enabled
   # (`DISABLE_LOCAL_STRATEGY` "0", the default, in `backoffice.customization`, either name). Required in that case.
+  # It has to keep the `passwordRules`.
   password: ""
   # -- `basic`, `pro`, `ultra` or `custom`. Sets replicas and autoscaling, the backup frequency and
   # the tenant volume (`persistence.volumes.<tier>`). `custom` uses the `customTier` settings.
@@ -311,6 +312,13 @@ privilegedIdentityManagement:
   # -- The role `admin` needs a second step at login, each administration change asks for a new code, and every administrator gets an email about it
   # (`PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED`). Off by default. API keys and AI assistants can't administer then. Needs a mail service (`sendgridApiKey`) and Mzinga apps 2.6 or later.
   enabled: false
+
+# -- What a new password of a Mzinga user needs. Passwords from before go on working. Not for logins with an external provider. Needs Mzinga apps 2.6 or later.
+passwordRules:
+  # -- Characters, from 8 to 64 (`PASSWORD_MIN_LENGTH`).
+  minLength: 12
+  # -- At least one of each: `uppercase`, `lowercase`, `number`, `symbol` (`PASSWORD_REQUIRE`). `[]` asks for none.
+  require: [uppercase, lowercase, number]
 
 # -- AI assistants that work in Mzinga through the Model Context Protocol. See [AI assistants](#ai-assistants-mcp).
 mcp:

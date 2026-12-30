@@ -399,6 +399,21 @@ auditLog:
 
 The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
 
+## Password rules
+
+What a new password of a Mzinga user needs. Without settings: 12 characters, with an uppercase letter, a lowercase letter and a number. Needs apps 2.6 or later.
+
+```yaml
+passwordRules:
+  minLength: 14
+  require: [uppercase, lowercase, number, symbol]
+```
+
+- `minLength` goes from 8 to 64. `require: []` asks for the length only.
+- **Passwords from before go on working.** The rules count when somebody sets a new one: in the backoffice, with the API or with the link of an email.
+- **On a new installation** `tenant.password`, for the first user, has to keep them too. Otherwise Mzinga refuses it and the first user is missing.
+- They don't count for logins with an external provider.
+
 ## Privileged identity management
 
 Extra protection for what administrators can do, off by default:

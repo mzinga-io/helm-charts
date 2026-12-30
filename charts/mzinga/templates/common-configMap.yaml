@@ -13,6 +13,9 @@ data:
   {{- if .Values.auditLog.reads }}
   AUDIT_LOG_READS: "true"
   {{- end }}
+  {{- if not (kindIs "invalid" .Values.auditLog.retentionDays) }}
+  AUDIT_LOG_RETENTION_DAYS: {{ .Values.auditLog.retentionDays | int | quote }}
+  {{- end }}
   {{- /* For every workload: one that doesn't ask would be a way around it. */}}
   {{- if .Values.privilegedIdentityManagement.enabled }}
   PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED: "true"

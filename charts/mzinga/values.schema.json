@@ -724,6 +724,11 @@
                 "reads": {
                     "description": "Also record which records logged-in users and API clients read.",
                     "type": "boolean"
+                },
+                "retentionDays": {
+                    "description": "Days that an entry stays in the database. Empty: 365. 0: forever.",
+                    "type": ["integer", "null"],
+                    "minimum": 0
                 }
             }
         },

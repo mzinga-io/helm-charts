@@ -355,7 +355,7 @@ Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the dat
 The values stay the same, and there is no data migration. Three things are worth a look:
 
 - **`MZINGA_SECRETS_KEY`** (see [Event delivery](#event-delivery)) also encrypts the second step at login. Set it best before the first person uses an authenticator app; without it, the apps stop working when `secret` changes. If event subscriptions already sign their deliveries without it, add it only after the upgrade to apps 2.6.
-- **New passwords have to keep [rules](#password-rules):** 12 characters, with an uppercase letter, a lowercase letter and a number. Passwords from before go on working. Check scripts that create users.
+- **New passwords have to keep [rules](#password-rules):** 12 characters, with an uppercase letter, a lowercase letter and a number, and not one of the last 12 passwords of the account. Passwords from before go on working. Check scripts that create users.
 - **What works differently** for scripts and pipelines: [Upgrading to Mzinga 2.6](https://docs.mzinga.io/upgrading/upgrading-to-2.6).
 
 ### Upgrading from earlier chart versions
@@ -396,6 +396,8 @@ auditLog:
 ### Reads
 
 `auditLog.reads: true` also records which records logged-in users and API clients read, in the database and, with `stdout`, on standard output. It is off by default, because one page of the backoffice reads several collections: expect many more entries, and plan database and aggregator space for them. Anonymous visitors of a website aren't recorded.
+
+`auditLog.retentionDays` says how long an entry stays in the database: 365 days without it, `0` for ever. A new value counts for new entries. Your log aggregator has a retention of its own.
 
 The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
 

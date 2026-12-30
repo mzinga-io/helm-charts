@@ -306,6 +306,9 @@ auditLog:
   stdout: false
   # -- Also record which records logged-in users and API clients read (`AUDIT_LOG_READS`). Off by default: it adds many entries. Needs Mzinga apps 2.4 or later.
   reads: false
+  # -- (int) Days that an entry stays in Mzinga's database (`AUDIT_LOG_RETENTION_DAYS`). Empty: Mzinga's default, 365. `0` keeps entries forever. A new value counts for new entries.
+  # Lines on standard output are kept as long as your log aggregator keeps them.
+  retentionDays: null
 
 # -- Extra protection for what administrators can do. See [Privileged identity management](#privileged-identity-management).
 privilegedIdentityManagement:

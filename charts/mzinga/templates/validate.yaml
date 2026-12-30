@@ -6,3 +6,4 @@
 {{- include "mzinga.relay.validate" . }}
 {{- include "mzinga.bundled.validate" . }}
 {{- include "mzinga.kestra.validate" . }}
+{{- include "mzinga.persistence.validate" . }}

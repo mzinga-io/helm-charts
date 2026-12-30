@@ -306,6 +306,57 @@ true
 {{- end }}
 
 {{/*
+"true" when the workloads mount the tenant claim (persistence.enabled, default true).
+*/}}
+{{- define "mzinga.persistence.enabled" -}}
+{{- $persistence := .Values.persistence | default dict -}}
+{{- if and (hasKey $persistence "enabled") (eq (toString $persistence.enabled) "false") -}}
+false
+{{- else -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Source of the `tenant-mount` volume: the tenant claim, or an empty folder of the pod.
+*/}}
+{{- define "mzinga.persistence.tenantVolume" -}}
+{{- if eq (include "mzinga.persistence.enabled" .) "true" -}}
+persistentVolumeClaim:
+  claimName: {{ .Values.tenant.name }}-pvc-{{ .Values.tenant.tier }}
+{{- else -}}
+emptyDir: {}
+{{- end -}}
+{{- end }}
+
+{{/*
+Without the tenant volume, refuses every setting that still keeps files on it.
+*/}}
+{{- define "mzinga.persistence.validate" -}}
+{{- if eq (include "mzinga.persistence.enabled" .) "false" -}}
+{{- $why := list -}}
+{{- if eq .Values.storage.provider "local" -}}
+{{- $why = append $why "storage.provider is local: uploaded files are on the volume" -}}
+{{- end -}}
+{{- if index (.Values.storage.config | default dict) "STORAGE_COLLECTIONS" | default "" | toString | trim -}}
+{{- $why = append $why "storage.config.STORAGE_COLLECTIONS is set: the other upload collections are on the volume" -}}
+{{- end -}}
+{{- if .Values.kestra.enabled -}}
+{{- $why = append $why "kestra.enabled is true: its files and database backups are on the volume" -}}
+{{- end -}}
+{{- if .Values.pvc_sync_hook.enabled -}}
+{{- $why = append $why "pvc_sync_hook.enabled is true: it copies files between the volumes" -}}
+{{- end -}}
+{{- if .Values.sampleFrontend.enabled -}}
+{{- $why = append $why "sampleFrontend.enabled is true: it reads the volume" -}}
+{{- end -}}
+{{- if $why -}}
+{{- fail (printf "persistence.enabled can't be false while the tenant volume is in use. %s" (join "; " $why)) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Cloud whose Spot node label is used: nodePool.spot.cloud, or the cloud
 configured in storageClasses when it is empty.
 */}}

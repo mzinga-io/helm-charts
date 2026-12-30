@@ -4,6 +4,8 @@ templates:
   - templates/storageclasses/*.yaml
   - templates/api.yaml
   - templates/backoffice.yaml
+  - templates/relay/deployment.yaml
+  - templates/scheduler/deployment.yaml
   - templates/pvc-sync/job.yaml
   - templates/validate.yaml
   - templates/api-configMap.yaml
@@ -154,3 +156,162 @@ tests:
                 - key: eks.amazonaws.com/capacityType
                   operator: In
                   values: ["SPOT"]
+
+  - it: should mount an empty folder in api when persistence is disabled
+    template: templates/api.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      relay.mode: dedicated
+      scheduler.mode: dedicated
+      tenant.name: sample-app
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: tenant-mount
+              emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tenant-mount
+            mountPath: /app/sample-app
+
+  - it: should mount an empty folder in backoffice when persistence is disabled
+    template: templates/backoffice.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      relay.mode: dedicated
+      scheduler.mode: dedicated
+      tenant.name: sample-app
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: tenant-mount
+              emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tenant-mount
+            mountPath: /app/sample-app
+
+  - it: should mount an empty folder in relay when persistence is disabled
+    template: templates/relay/deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      relay.mode: dedicated
+      scheduler.mode: dedicated
+      tenant.name: sample-app
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: tenant-mount
+              emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tenant-mount
+            mountPath: /app/sample-app
+
+  - it: should mount an empty folder in scheduler when persistence is disabled
+    template: templates/scheduler/deployment.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      relay.mode: dedicated
+      scheduler.mode: dedicated
+      tenant.name: sample-app
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: tenant-mount
+              emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tenant-mount
+            mountPath: /app/sample-app
+
+  - it: should keep the claims it created when persistence is disabled
+    template: templates/volumes/pvc.yaml
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: should accept disabled persistence when every file is in cloud storage
+    template: templates/validate.yaml
+    set:
+      persistence.enabled: false
+      persistence.manageVolumes: false
+      storage.provider: s3
+      storage.config.STORAGE_COLLECTIONS: ""
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: should refuse disabled persistence with local storage
+    template: templates/validate.yaml
+    set:
+      persistence.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "storage.provider is local"
+
+  - it: should refuse disabled persistence with STORAGE_COLLECTIONS
+    template: templates/validate.yaml
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      storage.config.STORAGE_COLLECTIONS: media
+    asserts:
+      - failedTemplate:
+          errorPattern: "STORAGE_COLLECTIONS is set"
+
+  - it: should refuse disabled persistence with Kestra
+    template: templates/validate.yaml
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      kestra.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "kestra.enabled is true"
+
+  - it: should refuse disabled persistence with the volume sync hook
+    template: templates/validate.yaml
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      pvc_sync_hook.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "pvc_sync_hook.enabled is true"
+
+  - it: should refuse disabled persistence with the sample frontend
+    template: templates/validate.yaml
+    set:
+      persistence.enabled: false
+      storage.provider: s3
+      sampleFrontend.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "sampleFrontend.enabled is true"

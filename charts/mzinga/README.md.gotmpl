@@ -327,6 +327,26 @@ nodePool:
 - The custom tier no longer requires `persistence.volumes.custom`.
 - `nodePool.spot.cloud` (`azure`, `aws` or `google`) selects the Spot node label. When empty, the cloud configured in `storageClasses` is used, as before.
 
+### Running without the tenant volume
+
+The workloads mount the tenant volume, which needs ReadWriteMany storage such as Azure Files or EFS. When every file is in cloud storage nothing uses it any more, and you can leave it out:
+
+```yaml
+storage:
+  provider: s3  # or azure, gcs
+persistence:
+  enabled: false
+```
+
+Each pod then gets an empty folder in its place, which is lost with the pod. The chart refuses the setting while something still keeps files on the volume: `storage.provider: local`, `STORAGE_COLLECTIONS` in `storage.config` (the other collections stay on the volume), `kestra.enabled`, `pvc_sync_hook.enabled` or `sampleFrontend.enabled`.
+
+The chart can't see what is on the volume. On an existing tenant, go in this order:
+
+1. Set `storage.provider`, keep the volume, and migrate the uploaded files: the migration reads them from the volume.
+2. Check that no file is missing, and that the logs don't contain `Could not move "<slug>" into the customEntities collection, still read from its file`. Such a definition exists only on the volume, and its collection disappears without it.
+3. Set `persistence.enabled: false`. Claims, volumes and files stay, so you can go back by setting it to `true`.
+4. Later, with a backup of the volume, remove it. Claims that the chart created go with `persistence.manageVolumes: false`. What happens to the files then depends on the reclaim policy of the volume. Claims created outside the chart are removed where they were created.
+
 ### Upgrading to chart 2.0
 
 Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 is chart 0.13.6 and apps 1.0.0 is apps 0.31.1, renumbered without changes so that the three share the major version: upgrading from 0.x to 1.0.0 changes nothing, and these steps apply from 1.x and from any 0.x release alike. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0` instead.

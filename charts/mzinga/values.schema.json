@@ -569,6 +569,10 @@
             "description": "Persistence section describe which volumes and claims will be created",
             "type": "object",
             "properties": {
+                "enabled": {
+                    "description": "Mount the tenant volume in the workloads. false: an empty folder of the pod instead, only when every file is in cloud storage.",
+                    "type": "boolean"
+                },
                 "volumes": {
                     "description": "Volumes specification",
                     "type": "object",

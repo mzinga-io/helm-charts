@@ -901,6 +901,11 @@ storageClasses:
 
 # -- Persistence section describe which volumes and claims will be created
 persistence:
+  # -- Mount the tenant volume in the workloads. `false`: they get an empty folder of the pod instead, and need no
+  # ReadWriteMany storage. Only when every file is in cloud storage: the chart refuses it with `storage.provider: local`,
+  # `STORAGE_COLLECTIONS`, `kestra.enabled`, `pvc_sync_hook.enabled` or `sampleFrontend.enabled`. It deletes no claim: see
+  # [Running without the tenant volume](#running-without-the-tenant-volume).
+  enabled: true
   # -- Create the tenant volumes: the `<tenant>-pvc-<name>` claims in `volumes`, the storage classes in `storageClasses`
   # and, with no cloud storage class, the `local` StorageClass and a hostPath PersistentVolume.
   # `false`: the chart creates none of them and the workloads mount the existing claim `<tenant>-pvc-<tenant.tier>`,

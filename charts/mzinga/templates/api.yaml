@@ -103,8 +103,7 @@ spec:
             name: tenant-mount
       volumes:
       - name: tenant-mount
-        persistentVolumeClaim:
-          claimName: {{ .Values.tenant.name }}-pvc-{{ .Values.tenant.tier }}
+        {{- include "mzinga.persistence.tenantVolume" . | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service

@@ -105,6 +105,5 @@ spec:
             name: tenant-mount
       volumes:
       - name: tenant-mount
-        persistentVolumeClaim:
-          claimName: {{ $ctx.Values.tenant.name }}-pvc-{{ $ctx.Values.tenant.tier }}
+        {{- include "mzinga.persistence.tenantVolume" $ctx | nindent 8 }}
 {{- end }}

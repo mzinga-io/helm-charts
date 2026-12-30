@@ -13,6 +13,17 @@ data:
   {{- if .Values.auditLog.reads }}
   AUDIT_LOG_READS: "true"
   {{- end }}
+  {{- if not (kindIs "invalid" .Values.auditLog.retentionDays) }}
+  AUDIT_LOG_RETENTION_DAYS: {{ .Values.auditLog.retentionDays | int | quote }}
+  {{- end }}
+  {{- /* For every workload: one that doesn't ask would be a way around it. */}}
+  {{- if .Values.privilegedIdentityManagement.enabled }}
+  PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED: "true"
+  {{- end }}
+  PASSWORD_MIN_LENGTH: {{ .Values.passwordRules.minLength | quote }}
+  PASSWORD_REQUIRE: {{ .Values.passwordRules.require | default (list "none") | join "," | quote }}
+  PASSWORD_HISTORY: {{ .Values.passwordRules.history | quote }}
+  PASSWORD_MAX_AGE_DAYS: {{ .Values.passwordRules.maxAgeDays | quote }}
   ENV: {{ .Values.tenant.env }}
   OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.telemetry.exporter_otlp_endpoint }}
   GRAPHQL_DISABLE_PLAYGROUND_IN_PRODUCTION: {{ .Values.graphql_disable_displayground_in_production | quote }}

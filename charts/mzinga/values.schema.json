@@ -724,6 +724,72 @@
                 "reads": {
                     "description": "Also record which records logged-in users and API clients read.",
                     "type": "boolean"
+                },
+                "retentionDays": {
+                    "description": "Days that an entry stays in the database. Empty: 365. 0: forever.",
+                    "type": ["integer", "null"],
+                    "minimum": 0
+                }
+            }
+        },
+        "privilegedIdentityManagement": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "description": "Second step for administrators, a code for each administration change, and an email about it to all administrators.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "passwordRules": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "minLength": {
+                    "description": "Characters that a new password needs at least.",
+                    "type": "integer",
+                    "minimum": 8,
+                    "maximum": 64
+                },
+                "require": {
+                    "description": "What a new password needs at least one of each.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                        "type": "string",
+                        "enum": ["uppercase", "lowercase", "number", "symbol"]
+                    }
+                },
+                "history": {
+                    "description": "How many of the last passwords of an account can't be used again. 0: all can.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "maxAgeDays": {
+                    "description": "Days after which the login asks for a new password. 0: never.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650
+                }
+            }
+        },
+        "mcp": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "description": "Serve the MCP server for AI assistants on the backoffice.",
+                    "type": "boolean"
+                },
+                "allowedOrigins": {
+                    "description": "Web pages, other than the backoffice, whose scripts may call it.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "pattern": "^https?://[^/,\\s]+$"
+                    }
                 }
             }
         },

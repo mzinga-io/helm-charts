@@ -403,6 +403,19 @@ auditLog:
 
 The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
 
+## AI assistants (MCP)
+
+With `mcp.enabled: true` the backoffice serves `/api/mcp`, off by default. AI assistants that know the [Model Context Protocol](https://modelcontextprotocol.io) can then work in Mzinga with a person's own account, or an automation with an API client:
+
+```yaml
+mcp:
+  enabled: true
+```
+
+- **Assistants reach the backoffice's own address.** Let the Ingress or gateway pass `/api/mcp`, `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` to the backoffice, as it does with every other path.
+- **Mzinga reads the description of an assistant from the internet** (https) when a person connects it. If egress is restricted, allow it for the backoffice; API clients don't need it.
+- **Who may do what** is decided in Mzinga: see "MCP server for AI assistants" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#mcp-server-for-ai-assistants).
+
 ## Scheduled tasks
 
 Mzinga fires each scheduled task (Admin → Scheduled Tasks) on its own cron schedule, from a loop inside the server; see "Scheduled tasks" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#scheduled-tasks). `scheduler.mode` selects where the loop runs:
@@ -712,6 +725,9 @@ backoffice:
 | auditLog | object | `{"reads":false,"stdout":false}` | Audit log. See [Audit log to a SIEM](#audit-log-to-a-siem). |
 | auditLog.stdout | bool | `false` | Also write each audit entry to standard output, as one line of JSON, so that a log aggregator can send it to a SIEM (`AUDIT_LOG_STDOUT`). Off by default. Needs Mzinga apps 2.4 or later. |
 | auditLog.reads | bool | `false` | Also record which records logged-in users and API clients read (`AUDIT_LOG_READS`). Off by default: it adds many entries. Needs Mzinga apps 2.4 or later. |
+| mcp | object | `{"allowedOrigins":[],"enabled":false}` | AI assistants that work in Mzinga through the Model Context Protocol. See [AI assistants](#ai-assistants-mcp). |
+| mcp.enabled | bool | `false` | Serve `/api/mcp` on the backoffice (`MCP_BACKOFFICE_ENABLED`). Off by default. Needs Mzinga apps 2.6 or later. |
+| mcp.allowedOrigins | list | `[]` | Web pages, other than the backoffice itself, whose scripts may call it (`MCP_ALLOWED_ORIGINS`), for example `https://assistant.example.com`. |
 | scheduler | object | `{"affinity":{},"image":{"registry":"","repository":"","tag":""},"intervalMs":null,"mode":"app","name":"mzinga-scheduler","replicas":1,"resources":{"limits":{"cpu":0.5,"memory":"500Mi"},"requests":{"cpu":0.1,"memory":"250Mi"}},"tolerations":[]}` | Scheduled tasks (Admin → Scheduled Tasks): a loop in Mzinga fires each task on its cron schedule. |
 | scheduler.mode | string | `"app"` | Where the loop runs. `app`: in the api and backoffice pods (each slot still fires once). `dedicated`: in a separate Deployment `scheduler.name` with the api image, and off in api and backoffice. `off`: nowhere (no scheduled task fires). |
 | scheduler.intervalMs | int | `nil` | How often the loop looks for due tasks, in milliseconds (`SCHEDULER_INTERVAL_MS`). Empty: Mzinga's default, 60000. |

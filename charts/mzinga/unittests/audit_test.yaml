@@ -13,6 +13,27 @@ tests:
           path: data.AUDIT_LOG_STDOUT
       - notExists:
           path: data.AUDIT_LOG_READS
+      - notExists:
+          path: data.AUDIT_LOG_RETENTION_DAYS
+  - it: keeps entries as long as asked for
+    set:
+      auditLog.retentionDays: 30
+    asserts:
+      - equal:
+          path: data.AUDIT_LOG_RETENTION_DAYS
+          value: "30"
+  - it: can keep entries forever
+    set:
+      auditLog.retentionDays: 0
+    asserts:
+      - equal:
+          path: data.AUDIT_LOG_RETENTION_DAYS
+          value: "0"
+  - it: refuses days that aren't a number
+    set:
+      auditLog.retentionDays: 30d
+    asserts:
+      - failedTemplate: {}
   - it: is passed to every Mzinga pod when on
     set:
       auditLog.stdout: true

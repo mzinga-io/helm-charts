@@ -1,0 +1,46 @@
+suite: MCP server for AI assistants
+templates:
+  - templates/backoffice-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: is off by default
+    asserts:
+      - notExists:
+          path: data.MCP_BACKOFFICE_ENABLED
+      - notExists:
+          path: data.MCP_ALLOWED_ORIGINS
+  - it: is turned on for the backoffice
+    set:
+      mcp.enabled: true
+      mcp.allowedOrigins: ["https://a.example.com", "https://b.example.com"]
+    asserts:
+      - equal:
+          path: data.MCP_BACKOFFICE_ENABLED
+          value: "true"
+      - equal:
+          path: data.MCP_ALLOWED_ORIGINS
+          value: "https://a.example.com,https://b.example.com"
+      # Only in data, not among the metadata.
+      - notExists:
+          path: metadata.MCP_BACKOFFICE_ENABLED
+      - notExists:
+          path: metadata.MCP_ALLOWED_ORIGINS
+  - it: takes only the origin of a page
+    set:
+      mcp.enabled: true
+      mcp.allowedOrigins: ["https://a.example.com/page"]
+    asserts:
+      - failedTemplate:
+          errorPattern: allowedOrigins
+  - it: leaves a value of backoffice.customization alone
+    set:
+      mcp.enabled: true
+      backoffice.customization.MCP_BACKOFFICE_ENABLED: "false"
+    asserts:
+      - equal:
+          path: data.MCP_BACKOFFICE_ENABLED
+          value: "false"

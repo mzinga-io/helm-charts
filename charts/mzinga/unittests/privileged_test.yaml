@@ -1,0 +1,25 @@
+suite: Privileged identity management
+templates:
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: is off by default
+    asserts:
+      - notExists:
+          path: data.PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED
+  - it: is turned on for every workload
+    set:
+      privilegedIdentityManagement.enabled: true
+    asserts:
+      - equal:
+          path: data.PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED
+          value: "true"
+  - it: accepts only yes or no
+    set:
+      privilegedIdentityManagement.enabled: "sometimes"
+    asserts:
+      - failedTemplate: {}

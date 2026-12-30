@@ -391,6 +391,26 @@ auditLog:
 
 The fields are described in the [Mzinga apps README](https://github.com/mzinga-io/mzinga-apps#sending-it-to-a-siem).
 
+## Privileged identity management
+
+Extra protection for what administrators can do, off by default:
+
+```yaml
+privilegedIdentityManagement:
+  enabled: true
+```
+
+- **The role `admin` needs a second step at login.** Who has none sets it up at the next login.
+- **Each administration change asks for a new code,** for example for a user, a role or an access rule.
+- **Every administrator gets an email** about each change.
+
+Before you turn it on:
+
+- **Mzinga needs a mail service** (`sendgridApiKey`): it sends the emails, and the codes for people who log in with an external provider.
+- **API keys and AI assistants can't administer any more,** also with the role `admin`. An automation that changes users, roles or custom entities stops working; content isn't affected.
+
+The details are in "Privileged identity management" in the [mzinga-apps README](https://github.com/mzinga-io/mzinga-apps#privileged-identity-management).
+
 ## AI assistants (MCP)
 
 With `mcp.enabled: true` the backoffice serves `/api/mcp`, off by default. AI assistants that know the [Model Context Protocol](https://modelcontextprotocol.io) can then work in Mzinga with a person's own account, or an automation with an API client:

@@ -727,6 +727,16 @@
                 }
             }
         },
+        "privilegedIdentityManagement": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "description": "Second step for administrators, a code for each administration change, and an email about it to all administrators.",
+                    "type": "boolean"
+                }
+            }
+        },
         "mcp": {
             "type": "object",
             "additionalProperties": false,

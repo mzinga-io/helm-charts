@@ -755,6 +755,18 @@
                         "type": "string",
                         "enum": ["uppercase", "lowercase", "number", "symbol"]
                     }
+                },
+                "history": {
+                    "description": "How many of the last passwords of an account can't be used again. 0: all can.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "maxAgeDays": {
+                    "description": "Days after which the login asks for a new password. 0: never.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3650
                 }
             }
         },

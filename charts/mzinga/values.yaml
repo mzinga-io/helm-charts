@@ -319,6 +319,10 @@ passwordRules:
   minLength: 12
   # -- At least one of each: `uppercase`, `lowercase`, `number`, `symbol` (`PASSWORD_REQUIRE`). `[]` asks for none.
   require: [uppercase, lowercase, number]
+  # -- Not one of the last passwords of the account, the one of today included: how many, from 0 (all are allowed) to 24 (`PASSWORD_HISTORY`).
+  history: 12
+  # -- Days after which the login asks for a new password, up to 3650 (`PASSWORD_MAX_AGE_DAYS`). `0`: never, the default. Regular changes lead to weaker passwords: only for who has to.
+  maxAgeDays: 0
 
 # -- AI assistants that work in Mzinga through the Model Context Protocol. See [AI assistants](#ai-assistants-mcp).
 mcp:

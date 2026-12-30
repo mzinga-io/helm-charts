@@ -1,6 +1,6 @@
 # mzinga
 
-![Version: 2.8.3](https://img.shields.io/badge/Version-2.8.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.6.0](https://img.shields.io/badge/AppVersion-2.6.0-informational?style=flat-square)
+![Version: 2.8.3](https://img.shields.io/badge/Version-2.8.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.6.1](https://img.shields.io/badge/AppVersion-2.6.1-informational?style=flat-square)
 
 A Helm chart to deploy a Mzinga instance (mzinga-apps) on Kubernetes.
 
@@ -648,6 +648,10 @@ The chart sets the SSO cookie name (`MZINGA_PUBLIC_OIDC_COOKIE_NAME`, `<tenant>_
 **Old names.** The 0.x names `PAYLOAD_PUBLIC_ENABLE_ZITADEL_PLUGIN` and `PAYLOAD_PUBLIC_ZITADEL_*` still work until Mzinga 3.0, with a warning in the logs, and `helm upgrade` lists them. Deployments that use them get the `zitadel` preset; when you rename them to the OIDC names, set `OIDC_PROVIDER: zitadel` to keep it.
 
 **Users.** On the first login the user is created with the `public` role, unless the provider supplies roles. An existing user with the same email is linked only if the provider reports the email as verified.
+
+**Applications with a token of the provider.** An application can call the API with `Authorization: Bearer <access token>`. Set `OIDC_AUDIENCE` to the audience that these tokens carry, in `api.customization` and `backoffice.customization`: without it they are refused. In Zitadel it is the project ID; in Keycloak, add an audience mapper to the client. For a service account, also fill in **OIDC service account** on an API client in the backoffice. More in [the plugin's documentation](https://docs.mzinga.io/plugins/oidc#bearer-tokens).
+
+**Profile fields.** First and last name come from the provider. `OIDC_FIELDS_MAPPINGS` (apps 2.6.1 or later) copies other claims, as a JSON array: `[{"from":"given_name","to":"firstName"},{"from":"family_name","to":"lastName"}]`. It replaces the default.
 
 **Roles from the provider** (server-side variables):
 

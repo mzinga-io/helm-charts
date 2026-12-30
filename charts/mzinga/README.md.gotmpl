@@ -291,7 +291,7 @@ kubectl create secret generic example-events-secrets \
   --from-literal=MZINGA_SECRETS_KEY="$(openssl rand -base64 32)"
 ```
 
-Set it at the start: secrets stored before it was set can't be read afterwards, and signed deliveries then fail. Keep it once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
+Set it at the start. With apps 2.6 or later you can also add it later: what was stored before stays readable as long as `secret` is the same. With earlier apps, secrets stored before can't be read then, and signed deliveries fail. Keep it once set: secrets encrypted with it can't be read without it. To change it, use the `<id>:<key>,<id>:<key>` form described in the mzinga-apps README.
 
 ## Availability
 
@@ -354,7 +354,7 @@ Chart 2.0 runs Mzinga apps 2.0, which keeps custom entity definitions in the dat
 
 The values stay the same, and there is no data migration. Two things are worth a look:
 
-- **`MZINGA_SECRETS_KEY`** (see [Event delivery](#event-delivery)) also encrypts the second step at login. Set it before the first person uses an authenticator app; without it, the apps stop working when `secret` changes. Don't add it when event subscriptions already sign their deliveries without it.
+- **`MZINGA_SECRETS_KEY`** (see [Event delivery](#event-delivery)) also encrypts the second step at login. Set it best before the first person uses an authenticator app; without it, the apps stop working when `secret` changes. If event subscriptions already sign their deliveries without it, add it only after the upgrade to apps 2.6.
 - **What works differently** for scripts and pipelines: [Upgrading to Mzinga 2.6](https://docs.mzinga.io/upgrading/upgrading-to-2.6).
 
 ### Upgrading from earlier chart versions

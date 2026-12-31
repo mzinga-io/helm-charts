@@ -38,9 +38,12 @@ spec:
       {{- end }}
       {{- include "mzinga.affinity" (dict "affinity" $values.affinity "context" $ctx) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" $values.tolerations "context" $ctx) | nindent 6 }}
+      {{- with (include "mzinga.containerUser.pod" $ctx) }}{{ . | nindent 6 }}{{- end }}
+      {{- with (include "mzinga.containerUser.initContainers" (dict "image" $image "context" $ctx)) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: {{ .role }}
           {{- include "mzinga.image" (dict "image" $image "defaultTag" $ctx.Chart.AppVersion "context" $ctx) | nindent 10 }}
+          {{- with (include "mzinga.containerUser.container" $ctx) }}{{ . | nindent 10 }}{{- end }}
           ports:
             - containerPort: {{ $ctx.Values.containerPort | default 3000 }}
             {{- include "mzinga.metrics.containerPort" $ctx | nindent 12 }}

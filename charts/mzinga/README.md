@@ -386,6 +386,7 @@ containerUser:
 - **The pods no longer run as root.** With uploads on a volume, look at the table in [Container user](#container-user) first.
 - **Images older than 2.7.0 need root.** With such a tag in `image.tag`, the chart stops with a message: remove the tag, or set `containerUser.runAsRoot: true`.
 - **The images have no `npm`, `bash` or `curl` any more.** Use `sh`, `wget` and `node` in scripts that run something inside the pods.
+- **Removed and hidden fields of custom entities are no longer in the answers of the API.** Before the upgrade, list them with the 2.7 image and the settings of the instance (`MZINGA_CONFIG_PATH=dist/mzinga.config.js node dist/scripts/listRemovedFields.js`), and check that no site or integration reads one of them. `customEntities.returnRemovedFields: true` keeps the old answers.
 
 ### Upgrading to chart 2.0
 
@@ -777,6 +778,7 @@ backoffice:
 | credentials | object | `{"env":{},"existingSecret":""}` | Credentials for api and backoffice, loaded with envFrom from a Secret. By default the chart creates `<common.name>-credentials` with `secret` (MZINGA_SECRET), `sendgridApiKey` (SENDGRID_API_KEY) and `credentials.env`. |
 | credentials.env | object | `{}` | Extra secret environment variables for api and backoffice, e.g. RABBITMQ_URL or HOOKSURL_* with tokens. Not for PAYLOAD_PUBLIC_* or MZINGA_PUBLIC_* variables, which end up in the admin bundle. |
 | credentials.existingSecret | string | `""` | Name of an existing Secret to use instead (for example from External Secrets or Sealed Secrets). It must hold MZINGA_SECRET (or PAYLOAD_SECRET) and SENDGRID_API_KEY; `secret`, `sendgridApiKey` and `credentials.env` are then ignored. Pods don't restart when it changes: restart them after a rotation. |
+| customEntities.returnRemovedFields | bool | `false` | Return the values of fields that were removed from a custom entity, or that an extension hides, as up to 2.6 (`CUSTOM_ENTITIES_RETURN_REMOVED_FIELDS`). Off by default: the API leaves them out. Only for a site or integration that still reads one of them. Needs Mzinga apps 2.7 or later. |
 | customTier | object | `{"backupFrequency":"daily","maxReplicas":null,"minReplicas":null}` | Settings for `tenant.tier: custom`. Like the other tiers, it uses its own volume, `persistence.volumes.custom` (claim `<tenant>-pvc-custom`). |
 | customTier.backupFrequency | string | `"daily"` | Database backup frequency: `daily`, `weekly` or `monthly`. |
 | customTier.maxReplicas | int | `nil` | api, backoffice and ws autoscale up to this many replicas when it is higher than `minReplicas`; when they are equal the replica count is fixed (required for the custom tier). |

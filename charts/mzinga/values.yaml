@@ -316,6 +316,11 @@ privilegedIdentityManagement:
   # (`PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED`). Off by default. API keys and AI assistants can't administer then. Needs a mail service (`sendgridApiKey`) and Mzinga apps 2.6 or later.
   enabled: false
 
+# Custom entities.
+customEntities:
+  # -- Return the values of fields that were removed from a custom entity, or that an extension hides, as up to 2.6 (`CUSTOM_ENTITIES_RETURN_REMOVED_FIELDS`). Off by default: the API leaves them out. Only for a site or integration that still reads one of them. Needs Mzinga apps 2.7 or later.
+  returnRemovedFields: false
+
 # -- What a new password of a Mzinga user needs. Passwords from before go on working. Not for logins with an external provider. Needs Mzinga apps 2.6 or later.
 passwordRules:
   # -- Characters, from 8 to 64 (`PASSWORD_MIN_LENGTH`).

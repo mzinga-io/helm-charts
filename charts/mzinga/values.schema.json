@@ -778,6 +778,16 @@
                 }
             }
         },
+        "customEntities": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "returnRemovedFields": {
+                    "description": "Return the values of removed and hidden fields, as up to Mzinga 2.6.",
+                    "type": "boolean"
+                }
+            }
+        },
         "passwordRules": {
             "type": "object",
             "additionalProperties": false,

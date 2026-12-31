@@ -1,0 +1,20 @@
+suite: Removed fields
+templates:
+  - templates/common-configMap.yaml
+release:
+  name: mzinga
+  namespace: mzinga
+set:
+  secret: example-secret
+tests:
+  - it: leaves them out by default
+    asserts:
+      - notExists:
+          path: data.CUSTOM_ENTITIES_RETURN_REMOVED_FIELDS
+  - it: can return them
+    set:
+      customEntities.returnRemovedFields: true
+    asserts:
+      - equal:
+          path: data.CUSTOM_ENTITIES_RETURN_REMOVED_FIELDS
+          value: "true"

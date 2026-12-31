@@ -375,6 +375,8 @@ containerUser:
 - **Images older than 2.7.0 need root.** With such a tag in `image.tag`, the chart stops with a message: remove the tag, or set `containerUser.runAsRoot: true`.
 - **The images have no `npm`, `bash` or `curl` any more.** Use `sh`, `wget` and `node` in scripts that run something inside the pods.
 
+**Removed and hidden fields of custom entities are no longer in the answers of the API.** Before the upgrade, list them with the 2.7 image and the settings of the instance (`MZINGA_CONFIG_PATH=dist/mzinga.config.js node dist/scripts/listRemovedFields.js`), and check that no site or integration reads one of them. `customEntities.returnRemovedFields: true` keeps the old answers.
+
 ### Upgrading to chart 2.0
 
 Mzinga 2.0 releases core, apps and this chart together as 2.0.0. Chart 1.0.0 is chart 0.13.6 and apps 1.0.0 is apps 0.31.1, renumbered without changes so that the three share the major version: upgrading from 0.x to 1.0.0 changes nothing, and these steps apply from 1.x and from any 0.x release alike. The apps images `1.0.0-alpha.N` and `1.0.0-beta.N` were early 2.0 prereleases: use `2.0.0` instead.

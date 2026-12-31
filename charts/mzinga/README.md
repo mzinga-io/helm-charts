@@ -386,8 +386,7 @@ containerUser:
 - **The pods no longer run as root.** With uploads on a volume, look at the table in [Container user](#container-user) first.
 - **Images older than 2.7.0 need root.** With such a tag in `image.tag`, the chart stops with a message: remove the tag, or set `containerUser.runAsRoot: true`.
 - **The images have no `npm`, `bash` or `curl` any more.** Use `sh`, `wget` and `node` in scripts that run something inside the pods.
-
-**Removed and hidden fields of custom entities are no longer in the answers of the API.** Before the upgrade, list them with the 2.7 image and the settings of the instance (`MZINGA_CONFIG_PATH=dist/mzinga.config.js node dist/scripts/listRemovedFields.js`), and check that no site or integration reads one of them. `customEntities.returnRemovedFields: true` keeps the old answers.
+- **Removed and hidden fields of custom entities are no longer in the answers of the API.** Before the upgrade, list them with the 2.7 image and the settings of the instance (`MZINGA_CONFIG_PATH=dist/mzinga.config.js node dist/scripts/listRemovedFields.js`), and check that no site or integration reads one of them. `customEntities.returnRemovedFields: true` keeps the old answers.
 
 ### Upgrading to chart 2.0
 

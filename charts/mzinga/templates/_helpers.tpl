@@ -330,6 +330,93 @@ emptyDir: {}
 {{- end }}
 
 {{/*
+Pod `securityContext` of the workloads with a Mzinga image (containerUser).
+*/}}
+{{- define "mzinga.containerUser.pod" -}}
+{{- if .Values.containerUser.runAsRoot -}}
+securityContext:
+  runAsUser: 0
+{{- else -}}
+{{- with .Values.containerUser.pod -}}
+securityContext: {{- toYaml . | nindent 2 }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Container `securityContext` of the workloads with a Mzinga image.
+*/}}
+{{- define "mzinga.containerUser.container" -}}
+{{- if not .Values.containerUser.runAsRoot -}}
+{{- with .Values.containerUser.container -}}
+securityContext: {{- toYaml . | nindent 2 }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when an init container gives the tenant volume to user 1000: when set, or
+for the hostPath volume of the chart (templates/volumes/pv.yaml).
+*/}}
+{{- define "mzinga.containerUser.fixVolumeOwner" -}}
+{{- $user := .Values.containerUser -}}
+{{- $hostPath := and (eq (include "mzinga.persistence.manageVolumes" .) "true") (not (or .Values.storageClasses.azure .Values.storageClasses.aws .Values.storageClasses.google)) -}}
+{{- $wanted := ternary $hostPath $user.fixVolumeOwner (kindIs "invalid" $user.fixVolumeOwner) -}}
+{{- if and $wanted (not $user.runAsRoot) (eq (include "mzinga.persistence.enabled" .) "true") -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end }}
+
+{{/*
+Init container for a tenant volume that belongs to root. It looks at every file:
+root can have written some later. `kestra` has files of other users.
+Input: dict "image" <image values> "context" $
+*/}}
+{{- define "mzinga.containerUser.initContainers" -}}
+{{- $ctx := .context -}}
+{{- if eq (include "mzinga.containerUser.fixVolumeOwner" $ctx) "true" -}}
+initContainers:
+  - name: volume-owner
+    {{- include "mzinga.image" (dict "image" .image "defaultTag" $ctx.Chart.AppVersion "context" $ctx) | nindent 4 }}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        find "$0" -mindepth 1 -path "$0/kestra" -prune -o -mindepth 1 ! -user 1000 -exec chown -h 1000:1000 {} +
+        [ "$(stat -c %u "$0")" = 1000 ] || chown 1000:1000 "$0"
+      - /app/{{ $ctx.Values.tenant.name }}
+    securityContext:
+      runAsNonRoot: false
+      runAsUser: 0
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: [ALL]
+        add: [CHOWN, DAC_OVERRIDE]
+    volumeMounts:
+      - mountPath: "/app/{{ $ctx.Values.tenant.name }}"
+        name: tenant-mount
+{{- end -}}
+{{- end }}
+
+{{/*
+Images older than 2.7.0 write to folders of root at start: refused here, instead
+of pods that don't start.
+*/}}
+{{- define "mzinga.containerUser.validate" -}}
+{{- if not .Values.containerUser.runAsRoot -}}
+{{- $images := dict "api" .Values.api.image "backoffice" .Values.backoffice.image "ws" .Values.ws.image "relay" .Values.relay.image "scheduler" .Values.scheduler.image -}}
+{{- range $name, $image := $images -}}
+{{- $tag := $image.tag | default "" | toString -}}
+{{- if and (regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+" $tag) (semverCompare "<2.7.0-0" $tag) -}}
+{{- fail (printf "%s.image.tag is %s, and images older than 2.7.0 run as root: use 2.7.0 or later, or set containerUser.runAsRoot to true" $name $tag) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Without the tenant volume, refuses every setting that still keeps files on it.
 */}}
 {{- define "mzinga.persistence.validate" -}}

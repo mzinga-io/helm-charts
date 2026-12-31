@@ -316,6 +316,11 @@ privilegedIdentityManagement:
   # (`PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED`). Off by default. API keys and AI assistants can't administer then. Needs a mail service (`sendgridApiKey`) and Mzinga apps 2.6 or later.
   enabled: false
 
+# Custom entities.
+customEntities:
+  # -- Return the values of fields that were removed from a custom entity, or that an extension hides, as up to 2.6 (`CUSTOM_ENTITIES_RETURN_REMOVED_FIELDS`). Off by default: the API leaves them out. Only for a site or integration that still reads one of them. Needs Mzinga apps 2.7 or later.
+  returnRemovedFields: false
+
 # -- What a new password of a Mzinga user needs. Passwords from before go on working. Not for logins with an external provider. Needs Mzinga apps 2.6 or later.
 passwordRules:
   # -- Characters, from 8 to 64 (`PASSWORD_MIN_LENGTH`).
@@ -898,6 +903,31 @@ storageClasses:
     #   reclaimPolicy: Delete
     #   allowVolumeExpansion: true
     #   volumeBindingMode: WaitForFirstConsumer
+
+# -- User and rights of the Mzinga pods (api, backoffice, ws, relay, scheduler and the jobs with the api image). See
+# [Container user](#container-user).
+containerUser:
+  # -- Run as root, as the chart did before Mzinga 2.7. Needed for images older than 2.7.0. `pod` and `container` below
+  # don't count then.
+  runAsRoot: false
+  # -- `securityContext` of the pods. `fsGroup` lets the group 1000 write to volumes that support it.
+  pod:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  # -- `securityContext` of the containers.
+  container:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+  # -- Give the tenant volume to user 1000 before Mzinga starts, in an init container that runs as root. Empty: only for
+  # the hostPath volume that the chart creates without a cloud storage class, where `fsGroup` has no effect.
+  # `true`: for other volumes that ignore `fsGroup`, such as NFS. The folder `kestra` keeps its owners.
+  fixVolumeOwner: null
 
 # -- Persistence section describe which volumes and claims will be created
 persistence:

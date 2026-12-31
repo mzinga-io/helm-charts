@@ -20,6 +20,10 @@ data:
   {{- if .Values.privilegedIdentityManagement.enabled }}
   PRIVILEGED_IDENTITY_MANAGEMENT_ENABLED: "true"
   {{- end }}
+  {{- /* For every workload: each of them answers or sends events. */}}
+  {{- if .Values.customEntities.returnRemovedFields }}
+  CUSTOM_ENTITIES_RETURN_REMOVED_FIELDS: "true"
+  {{- end }}
   PASSWORD_MIN_LENGTH: {{ .Values.passwordRules.minLength | quote }}
   PASSWORD_REQUIRE: {{ .Values.passwordRules.require | default (list "none") | join "," | quote }}
   PASSWORD_HISTORY: {{ .Values.passwordRules.history | quote }}

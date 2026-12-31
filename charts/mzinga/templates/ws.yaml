@@ -37,9 +37,11 @@ spec:
       {{- include "mzinga.affinity" (dict "affinity" .Values.ws.affinity "context" $) | nindent 6 }}
       {{- include "mzinga.tolerations" (dict "tolerations" .Values.ws.tolerations  "context" $) | nindent 6 }}
       {{- include "mzinga.topologySpread" (dict "key" "ws" "context" $) | nindent 6 }}
+      {{- with (include "mzinga.containerUser.pod" $) }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: ws
           {{- include "mzinga.image" (dict "image" $image "defaultTag" $.Chart.AppVersion "context" $) | nindent 10 }}
+          {{- with (include "mzinga.containerUser.container" $) }}{{ . | nindent 10 }}{{- end }}
           ports:
             - containerPort: 3100
             {{- include "mzinga.metrics.containerPort" . | nindent 12 }}
